@@ -109,7 +109,7 @@ COLUMNS = [
         # the reader was answering for a status they had never chosen. Found
         # 2026-08-15 by reading the live page rather than the source.
         #
-        # The default is the doctrine's own: unverified. Zero trust means a
+        # The default is the doctrine's own: dirty. Zero trust means a
         # name arrives unearned, the judge already reads an unlisted atom as
         # Z, and a studio whose default was `verified` would be granting
         # truth on credit in its very first row.
@@ -123,14 +123,14 @@ COLUMNS = [
         "he": ("מעמד", "מאיפה זה הגיע אלינו"),
         "labels": {
             "en": {"verified": "verified", "refuted": "refuted",
-                   "unverified": "not verified", "defined": "defined"},
+                   "unverified": "dirty", "defined": "defined"},
             "ru": {"verified": "проверено", "refuted": "опровергнуто",
-                   "unverified": "не проверено", "defined": "определено"},
-            "de": {"verified": "geprüft", "refuted": "widerlegt", "unverified": "ungeprüft", "defined": "definiert"},
-            "fr": {"verified": "vérifié", "refuted": "réfuté", "unverified": "non vérifié", "defined": "défini"},
-            "es": {"verified": "verificado", "refuted": "refutado", "unverified": "sin verificar", "defined": "definido"},
-            "uk": {"verified": "перевірено", "refuted": "спростовано", "unverified": "не перевірено", "defined": "визначено"},
-            "he": {"verified": "מאומת", "refuted": "הופרך", "unverified": "לא אומת", "defined": "מוגדר"},
+                   "unverified": "грязное", "defined": "определено"},
+            "de": {"verified": "geprüft", "refuted": "widerlegt", "unverified": "unsauber", "defined": "definiert"},
+            "fr": {"verified": "vérifié", "refuted": "réfuté", "unverified": "souillé", "defined": "défini"},
+            "es": {"verified": "verificado", "refuted": "refutado", "unverified": "sucio", "defined": "definido"},
+            "uk": {"verified": "перевірено", "refuted": "спростовано", "unverified": "брудне", "defined": "визначено"},
+            "he": {"verified": "מאומת", "refuted": "הופרך", "unverified": "מלוכלך", "defined": "מוגדר"},
         },
     },
     {
@@ -198,9 +198,9 @@ COLUMNS = [
                        "~Tr(L) значит, что строка ложна ровно когда L "
                        "истинно", "~Tr(L)")},
             "unverified": {
-                "en": ("nothing needed — an unverified name has no ground",
+                "en": ("nothing needed — a dirty name has no ground",
                        ""),
-                "ru": ("ничего не нужно — у непроверенного имени основания "
+                "ru": ("ничего не нужно — у грязного имени основания "
                        "нет", "")},
         },
     },
@@ -379,7 +379,7 @@ COLUMNS = [
         # ZTL degrees (2026-11-05, the curator's plan): the DEGREE of a statement — the probability that it is true, as a
         # point or an interval in [0, 1]. Not 'value' (a quantity): a statement has a degree, a quantity a value, and
         # the two are kept apart as '==' and '<->' are. A degree needs a ground like anything else: on a verified
-        # row it is earned, on an unverified row it is told and whatever rests on it is on credit.
+        # row it is earned, on a dirty row it is told and whatever rests on it is on credit.
         "key": "degree", "type": "text", "required": False, "advanced": True,
         "en": ("degree", "the probability that this statement is true: 0.3, or an interval [0.2, 0.4] when it is "
                          "only known within bounds; verified = measured, unverified = told"),
@@ -391,6 +391,79 @@ COLUMNS = [
         "uk": ("ступінь", "ймовірність, що це твердження істинне: 0.3 або інтервал [0.2, 0.4]"),
         "he": ("דרגה", "ההסתברות שהטענה נכונה: 0.3, או מרווח [0.2, 0.4]"),
         "eg": ["0.3", "[0.2, 0.4]", "1/3"],
+    },
+    {
+        # The cost of checking (2026-11-27, the curator: "для судьи нужно делать оптимально, так как мы только теоремы
+        # там принимаем"; "столбец цены в ZFL — сделай"). What it costs to check THIS statement, a number in one unit
+        # of the author's own. With a cost on every dirty statement the claim rests on, the report adds
+        # `check_plan`: the order of checks with the least worst-case cost (zplan.py; lean/ZPlan.lean proves it is the
+        # least over all plans). No cost anywhere -> no section, and nothing else in the report moves.
+        "key": "check_cost", "type": "text", "required": False, "advanced": True,
+        "en": ("cost of checking", "what it costs to check this statement: a number in one unit of your own (hours, "
+                                   "money) — 3, 0.5, 1/2. With a cost on every dirty statement the report adds "
+                                   "the cheapest order of checks"),
+        "ru": ("цена проверки", "сколько стоит проверить это утверждение: число в одной вашей единице (часы, деньги) "
+                                "— 3, 0.5, 1/2. Когда цена стоит на каждом грязном утверждении, отчёт добавляет "
+                                "самый дешёвый порядок проверок"),
+        "de": ("Prüfkosten", "was es kostet, diese Aussage zu prüfen: eine Zahl in einer eigenen Einheit (Stunden, "
+                             "Geld) — 3, 0.5, 1/2"),
+        "fr": ("coût de vérification", "ce que coûte la vérification de cet énoncé : un nombre dans une unité à vous "
+                                       "(heures, argent) — 3, 0.5, 1/2"),
+        "es": ("coste de comprobación", "lo que cuesta comprobar este enunciado: un número en una unidad propia "
+                                        "(horas, dinero) — 3, 0.5, 1/2"),
+        "uk": ("ціна перевірки", "скільки коштує перевірити це твердження: число в одній вашій одиниці (години, "
+                                 "гроші) — 3, 0.5, 1/2"),
+        "he": ("עלות בדיקה", "כמה עולה לבדוק את הטענה: מספר ביחידה אחת משלכם (שעות, כסף) — 3, 0.5, 1/2"),
+        "eg": ["3", "0.5", "1/2"],
+    },
+    {
+        # NO CHECK POSSIBLE ANY MORE (2026-12-09, the curator: "посмотри, если добавить можно, то добавь"). The kernel
+        # has long told a refusal some act could still lift from one no act can (zredeem: Z_REDEEMABLE vs
+        # Z_PERMANENT); a document could reach the second only through a PARADOX passport. An AI grounder met the
+        # gap on Girard's scapegoat: once the accused is dead, no trial can establish or clear his guilt. The row stays
+        # dirty - nothing about its truth changes - but a claim resting on it is on credit for good:
+        # judge.credit UNREDEEMABLE, and it is not sent to be checked.
+        "key": "uncheckable", "type": "bool", "required": False, "advanced": True,
+        "default": False,
+        "en": ("no check possible any more",
+               "nothing can check this any more (the witness is gone, the record destroyed): a claim resting on it is "
+               "on credit for good; only on a dirty statement"),
+        "ru": ("проверить уже нельзя",
+               "проверить это больше нечем (свидетеля нет, запись уничтожена): утверждение, которое на нём держится, — "
+               "в кредит навсегда; только для грязного утверждения"),
+        "de": ("keine Prüfung mehr möglich", "nichts kann dies mehr prüfen: eine Behauptung, die darauf ruht, bleibt "
+                                             "für immer auf Kredit"),
+        "fr": ("plus aucune vérification possible", "plus rien ne peut le vérifier : une affirmation qui en dépend "
+                                                    "reste à crédit pour toujours"),
+        "es": ("ya no se puede comprobar", "nada puede comprobarlo ya: una afirmación que depende de ello queda a "
+                                           "crédito para siempre"),
+        "uk": ("перевірити вже неможливо", "перевірити це більше нічим: твердження, що на ньому тримається, — у "
+                                           "кредит назавжди"),
+        "he": ("אין עוד אפשרות לבדוק", "שום דבר כבר לא יכול לבדוק זאת: טענה שנשענת על כך נשארת באשראי לתמיד"),
+    },
+    {
+        # A CHOICE, NOT A FACT (2026-12-22, the curator: "иногда потому, что мы в приборе что-то не сделали" ... "Да,
+        # добавь"). MEASURED on dilemmas/between.py: "the universe is Goedel's L" was laid as a dirty statement and
+        # the judge sent the reader to verify it, though nobody can check it: it is a stipulation, like the rules of a
+        # game. The row stays dirty and the disposition does not move; the report names the row apart, does not send
+        # it to be checked, and gives the answer under each choice.
+        "key": "choice", "type": "bool", "required": False, "advanced": True,
+        "default": False,
+        "en": ("chosen, not checked",
+               "this is a choice to make (which rules, which universe, which meaning of a word), not a fact to check: "
+               "the report gives the answer under each choice; only on a dirty statement"),
+        "ru": ("выбирают, а не проверяют",
+               "это выбор (какие правила, какой мир, какое значение слова), а не факт: проверять нечего, отчёт даёт "
+               "ответ при каждом выборе; только для грязного утверждения"),
+        "de": ("gewählt, nicht geprüft", "dies ist eine Wahl (welche Regeln, welche Bedeutung), keine Tatsache: der "
+                                         "Bericht gibt die Antwort für jede Wahl"),
+        "fr": ("choisi, non vérifié", "c'est un choix (quelles règles, quel sens), pas un fait : le rapport donne la "
+                                      "réponse pour chaque choix"),
+        "es": ("se elige, no se comprueba", "es una elección (qué reglas, qué sentido), no un hecho: el informe da la "
+                                            "respuesta para cada elección"),
+        "uk": ("обирають, а не перевіряють", "це вибір (які правила, яке значення), а не факт: звіт дає відповідь для "
+                                             "кожного вибору"),
+        "he": ("נבחר, לא נבדק", "זו בחירה (אילו כללים, איזו משמעות), לא עובדה: הדוח נותן את התשובה לכל בחירה"),
     },
 ]
 
@@ -407,14 +480,14 @@ DOC_FIELDS = [
         "key": "grounds", "type": "text", "required": False, "advanced": True,
         "en": ("admissible grounds",
                "the grounds this document accepts, comma-separated. A row "
-               "earning on a ground outside the list falls to unverified "
+               "earning on a ground outside the list falls to dirty "
                "rather than to false. A tier may be given — "
                "'master:story, perebor:act': story means 'so it was said', "
                "and what earns on it is marked. Empty: the gate says nothing"),
         "ru": ("допустимые основания",
                "основания, которые этот документ признаёт, через запятую. "
                "Строка, заработавшая на основании вне списка, падает в "
-               "непроверенное, а не в ложь. Можно указать ярус — "
+               "грязное, а не в ложь. Можно указать ярус — "
                "«master:story, perebor:act»: story значит «так сказано», и "
                "заработавшее на нём будет помечено. Пусто — ворота молчат"),
         "de": ("zulässige Grundlagen",
@@ -501,6 +574,25 @@ DOC_FIELDS = [
         "eg": ["true", "[[\"a\", \"b\"], [\"c\"]]"],
     },
     {
+        # ZTL degrees: LAWS (2026-12-09, the curator: "посмотри, если добавить можно, то добавь"). A formula that holds
+        # with probability 1 - the lottery's "exactly one ticket wins" - so the joint lives only where every law holds
+        # (Boole's conditions in Hailperin's linear program; zdegree.degree(laws=...)). Found by an AI grounder that
+        # could not say it: without the law "all five lose" is [0, 4/5]; with it, 0. A law has a status like a row:
+        # verified (given by the rules, a construction) or unverified (told) - and a degree resting on a dirty
+        # law is held ON CREDIT of it. Read by the degree section only; the judge's verdict does not read it.
+        "key": "laws", "type": "object", "required": False, "advanced": True,
+        "en": ("laws", "formulas that hold with probability 1 (\"exactly one ticket wins\"): the degrees are computed "
+                       "only over the worlds where every law holds. A list: [\"~(a & b)\"] or [{\"formula\": "
+                       "\"~(a & b)\", \"status\": \"verified\", \"ground\": \"rules\"}]; a law without a status "
+                       "is told (dirty), and a degree resting on it is on credit. Read by the degree section only"),
+        "ru": ("законы", "формулы, верные с вероятностью 1 («выигрывает ровно один билет»): степени считаются только "
+                         "по мирам, где выполнен каждый закон. Список: [\"~(a & b)\"] или [{\"formula\": "
+                         "\"~(a & b)\", \"status\": \"verified\", \"ground\": \"rules\"}]; закон без статуса — "
+                         "сообщённый (грязный), и степень, которая на нём держится, — в кредит. Читает только "
+                         "раздел степеней"),
+        "eg": ["[\"~(a & b)\"]", "[{\"formula\": \"a | b\", \"status\": \"verified\", \"ground\": \"rules\"}]"],
+    },
+    {
         "key": "ask", "type": "multi", "required": False,
         "options": ["verdict", "warranty", "passport", "stipulations",
                     "blast", "brackets"],
@@ -512,6 +604,11 @@ DOC_FIELDS = [
 ]
 
 STATUSES = {c["key"]: c for c in COLUMNS}["status"]["options"]
+# Z IS A DIRTY PARAMETER (2026-10-25, the curator): not ours — its owner may change it between two reads, so each
+# occurrence is read on its own; verification CLEANS it, replacing it with a checked value. The word a sheet writes
+# for it is now "dirty"; "unverified", the older word, is still accepted and is what the code calls it inside, so
+# no stored document changes meaning. A later release may retire the old word — said in the CHANGELOG first.
+STATUS_ALIASES = {"dirty": "unverified"}
 GROUND_KINDS = {c["key"]: c for c in COLUMNS}["ground_kind"]["options"]
 
 
@@ -556,23 +653,28 @@ def form_spec(lang="en"):
 # ------------------------------------------------------- validation
 import json
 import os
+import itertools
 import re
 from collections import Counter
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ztlcore'))  # vendored ZTL core
+_ZFL_HERE = os.path.dirname(os.path.abspath(__file__))
+# ONE FILE IN BOTH TREES (2026-12-02): in ZTL the kernel lives beside zfl at the repo root; in the studio it is vendored
+# into ztlcore/. Never the PARENT of this folder (the shadow trap: on the server it holds old kernel modules).
+sys.path.insert(0, os.path.join(_ZFL_HERE, 'ztlcore') if os.path.isdir(os.path.join(_ZFL_HERE, 'ztlcore')) else _ZFL_HERE)
 
-from ztljudge import judge, formalize                            # noqa: E402
+from ztljudge import judge, formalize, side                            # noqa: E402
 from znumjudge import parse_quantities, judge_sheet_claim        # noqa: E402
 from znumjudge import extract_comparisons                       # noqa: E402
 from znumsolve import solve_claim                                # noqa: E402
 from zread import N
 import zpassport                                                 # noqa: E402
+import znaive                                                    # noqa: E402 (naive sets, 2026-11-05)
 import zbook                                                     # noqa: E402
 import zbackward                                                 # noqa: E402
+import zplan                                                     # noqa: E402 (the plan of checks by cost, 2026-11-27)
 import zbackward_tree                                            # noqa: E402
 import zcertify                                                  # noqa: E402,F401 (zflcert's kernel)
-import znaive                                                    # noqa: E402 (naive sets, 2026-11-05)
 
 NAME_RE = re.compile(r"^[A-Za-zА-Яа-яЁё_][\w А-Яа-яЁё-]*$")
 
@@ -610,7 +712,9 @@ OPERATOR_WORDS = ("not", "and", "or", "imp", "xor", "xnor",
 # proved bracket of rationals, never a rounding; `pi` is the constant's proved bracket; `integral(f, x, a, b)` the
 # kernel-checked enclosure of a definite integral. Taken here for the same reason as the connectives: a row called
 # `sin` or `pi` would never be bound — the formula reads the function.
-FUNCTION_WORDS = ("exp", "ln", "log10", "sin", "cos", "tan", "atan", "pow", "integral", "pi")
+FUNCTION_WORDS = ("exp", "ln", "log10", "sin", "cos", "tan", "atan", "pow", "integral", "pi",
+                  "idiv", "mod", "dvd", "fact", "choose",
+                  "gcd", "lcm", "fib", "totient", "isprime", "floor", "ceil")   # the integer words, 2026-11-24 (VR/Numbers/Division.lean)
 _SERVICE_WORDS = set(RESERVED_NAMES) | set(OPERATOR_WORDS) | set(FUNCTION_WORDS)
 
 # status -> what the core's two floors each call it
@@ -635,7 +739,7 @@ def _issue(level, code, where, hint):
 #     (the same grounding znaive does) — so the passport office, the judge, the validator and the back-reading treat
 #     it exactly as any self-referential row: Russell's R ∈ R is a PARADOX the same way the Liar is;
 #   * a given cell (list, or data T/F) -> verified / refuted on the ground `set-S` (the document's own list);
-#   * a data cell left Z -> unverified.
+#   * a data cell left Z -> dirty.
 # The claim and the grounds of the person's own defined rows may name a cell as `a_in_S` or `in(a, S)`.
 # The rows are added at the door (coerce), marked `from_sets`, and re-made on every pass, so coercing twice adds
 # nothing twice. What the language does NOT get: a quantifier in the claim — "every key is trusted or not" is a
@@ -713,6 +817,20 @@ def expand_sets(field, own_rows, claim):
     return rows, None
 
 
+# THE DOCUMENT'S FIELDS THE KERNEL READS - an allow-list (2026-11-28, the curator: "Да, добавь"). `coerce` builds a new
+# dictionary from these and nothing else, so a field of any other name was dropped at the door IN SILENCE: twice the
+# kernel's own field was lost that way (`grounds`, then the degrees' two - the comments in `coerce`), and a field
+# meant for another reader - the QZ judge's `functional` - passed without a word, as its `observable` did on rows
+# until W_QZ_FIELD. A second patch of one rule means the rule had the wrong form: not "warn of this field and that",
+# but "say every field that is not read" (W_UNREAD_FIELD). The verdict never depended on such a field and does not now.
+TOP_FIELDS = ("rows", "claim", "grounds", "ask", "need", "independent", "laws", "sets", "bounds")
+_TOP_CARRIED = ("sets_refused", "_unread", "_type_errors")   # written by coerce itself; coerce runs more than once
+# THE CELLS THAT ARE READ AS TEXT: every column of a row that is not a yes/no flag. A truth value there is a wrong
+# TYPE (see coerce): `true` cannot be turned into text without inventing the text.
+TEXT_CELLS = frozenset(c["key"] for c in COLUMNS if c.get("type") != "bool")
+FOREIGN_FIELDS = {"functional": "it is the QZ judge's: an inequality between averages (qz_judge.py, functional.py)"}
+
+
 def coerce(doc):
     """A document arriving as JSON has JSON's types, not ours: a model that
     writes `"value": 3000` is not wrong, and neither is a caller who does.
@@ -731,6 +849,26 @@ def coerce(doc):
     out = {"claim": _plain_numbers(str(doc.get("claim") or "")),        # 4.5e-05 -> 0.000045, at the door (08.11)
            "grounds": str(doc.get("grounds") or ""),
            "ask": doc.get("ask") or [], "rows": []}
+    # what is NOT read is carried as a list of names, to be said by validate (W_UNREAD_FIELD) - never the content
+    _un = {str(k)[:60] for k in doc if k not in TOP_FIELDS and k not in _TOP_CARRIED}
+    if isinstance(doc.get("_unread"), list): _un |= {str(k)[:60] for k in doc["_unread"]}
+    if _un: out["_unread"] = sorted(_un)
+    # The degrees' two document fields pass the door here, or they are lost in it (the `grounds` lesson above)
+    if doc.get("need") not in (None, ""):
+        out["need"] = str(doc.get("need")).strip()
+    if "independent" in doc:
+        iv = doc.get("independent")
+        if isinstance(iv, str) and iv.strip().startswith("["):
+            try:
+                iv = json.loads(iv)
+            except ValueError:
+                pass                                       # left as text: E_INDEPENDENT names it below
+        if isinstance(iv, list):
+            out["independent"] = iv                        # groups, checked by validate (E_INDEPENDENT)
+        elif isinstance(iv, str) and iv.strip().lower() not in ("true", "yes", "1", "false", "no", "0", ""):
+            out["independent"] = iv                        # unreadable: E_INDEPENDENT, not a silent "no"
+        else:
+            out["independent"] = iv is True or (isinstance(iv, str) and iv.strip().lower() in ("true", "yes", "1"))
     # A BOUND OVER THE WHOLE BOX, BY CERTIFICATE (zflcert.py, 2026-10-09): passes the door as
     # it came — an object, or a list of at most MAX_CERTIFICATES of them
     # (the key is `bounds`, not `certificate`: that word is already a KIND OF GROUND here)
@@ -750,30 +888,66 @@ def coerce(doc):
             out["independent"] = iv                        # unreadable: E_INDEPENDENT, not a silent "no"
         else:
             out["independent"] = iv is True or (isinstance(iv, str) and iv.strip().lower() in ("true", "yes", "1"))
+    if "laws" in doc:
+        lw = doc.get("laws")
+        if isinstance(lw, str) and lw.strip().startswith("["):
+            try:
+                lw = json.loads(lw)
+            except ValueError:
+                pass                                       # left as text: E_LAW names it below
+        if isinstance(lw, list):
+            out["laws"] = [{"formula": _plain_numbers(str(x))} if isinstance(x, str) else
+                           {k: str(x.get(k) or "") for k in ("formula", "status", "ground", "means")}
+                           if isinstance(x, dict) else x for x in lw]
+        elif lw not in (None, "", []):
+            out["laws"] = lw                               # unreadable: E_LAW, not a silent "no laws"
     cert = doc.get("bounds")
     if isinstance(cert, dict):
         out["bounds"] = [cert]
     elif isinstance(cert, list):
         out["bounds"] = [c for c in cert if isinstance(c, dict)][:MAX_CERTIFICATES]
-    for r in (doc.get("rows") or []):
+    # A WRONG TYPE AT THE DOOR IS A REFUSAL, NOT AN EXCEPTION (2026-11-29, fuzzing of the QZ judge, reproduced with
+    # zfl.run alone: `"rows": 1.5` raised TypeError in the loop below, and `true` in a text cell - name, means, status,
+    # ground, degree, value, unit, expires_on - stayed a truth value and raised AttributeError or TypeError at the first
+    # `.strip()` or `len()` in validate; six places). A number in a cell is text written without quotes and is read as
+    # text below; `false` and null read as an empty cell, as before; but `true` has no text, and `rows` that is not a
+    # list has no rows. Both are said by validate as E_FORM_TYPE, addressed to the cell. Carried in the document,
+    # because coerce runs more than once and the second pass no longer sees the original value.
+    type_errors = [list(e) for e in doc.get("_type_errors") or [] if isinstance(e, (list, tuple)) and len(e) == 2]
+    rows_in = doc.get("rows")
+    if rows_in is not None and not isinstance(rows_in, (list, tuple)):
+        if rows_in not in ("", 0, False):     # an empty stand-in for "no rows" stays E_EMPTY, as before
+            type_errors.append(["rows", f"'rows' is a list of rows; here it is {type(rows_in).__name__}"])
+        rows_in = []
+    for r in (rows_in or []):
         if not isinstance(r, dict) or r.get("from_sets"):
             continue                          # membership rows are re-made below, never carried over
         row = {}
         for k, v in r.items():
             if k in ("sample", "convention"):
                 row[k] = bool(v)
+            elif k in ("uncheckable", "choice"):
+                row[k] = v if isinstance(v, bool) else str(v).strip().lower() in ("true", "yes", "1")
             elif k in ("value", "degree") and isinstance(v, (list, tuple)) and len(v) == 2 \
                     and all(isinstance(e, (int, float, str)) and not isinstance(e, bool) for e in v):
                 # AN INTERVAL WRITTEN AS A JSON ARRAY (2026-11-05: models write [0, "inf"] as often as "[0,inf]";
                 # str() of the list put quotes into the sheet and the row died as unreadable) — the same interval
                 row[k] = "[" + ",".join(str(e).strip() for e in v) + "]"
+            elif k == "status" and isinstance(v, str) and v.strip() in STATUS_ALIASES:
+                row[k] = STATUS_ALIASES[v.strip()]
             elif v is None:
+                row[k] = ""
+            elif v is True and k in TEXT_CELLS:
+                type_errors.append([f"row {len(out['rows']) + 1} / {k}",
+                                    f"a truth value (true) where text is read: write the {k} as text, in quotes"])
                 row[k] = ""
             elif isinstance(v, bool):
                 row[k] = v
             else:
                 row[k] = str(v)
         out["rows"].append(row)
+    if type_errors:
+        out["_type_errors"] = type_errors
     # NAIVE SETS: membership cells become rows here, at the one door every reader passes (run, validate, backread).
     sets = doc.get("sets")
     if sets:
@@ -816,6 +990,12 @@ MAX_FORMULA_CHARS = 2000
 MAX_EVENTS = 6
 
 
+MAX_SHARED = 10    # repeated atoms open at ONE node of the formula the judge reads (zreach.width): within it the exact
+                   # pass decides, past it the judge's search. MEASURED 2026-11-30, 187k random formulas <= 2000 chars,
+                   # all atoms dirty: worst zfl.run 3.6 s at width 12, 1.3 s at width <= 10.
+ZFL_SEARCH_CONFLICTS = 2000   # the searcher's limit per question on this public path (never a verdict: UNSEARCHED)
+
+
 def validate(doc):
     """Machine-readable issues, addressed to a CELL. The repair loop and the
     form's inline errors read the same list — `where` is `row 2 / ground`
@@ -826,27 +1006,34 @@ def validate(doc):
     _cmp_rows = compare_rows(rows)            # ONCE: per row it was O(rows^2) (the robustness check F5 caught it)
     if doc.get("sets_refused"):
         issues.append(_issue("error", "E_SETS", "sets", doc["sets_refused"]))
+    for _w, _h in doc.get("_type_errors") or []:
+        issues.append(_issue("error", "E_FORM_TYPE", _w, _h))
+    for _k in doc.get("_unread") or []:
+        issues.append(_issue(
+            "warn", "W_UNREAD_FIELD", f"document / {_k}",
+            f"the kernel does not read the document's field {_k!r}: the verdict does not depend on it"
+            + (f" - {FOREIGN_FIELDS[_k]}" if _k in FOREIGN_FIELDS else
+               f"; if it was meant for the kernel, it is not a name the kernel knows (it reads: {', '.join(TOP_FIELDS)})")))
     if not rows:
         issues.append(_issue("error", "E_EMPTY", "table",
                              "the table has no rows"))
     # КАП НА ЧИСЛЕ АТОМОВ В ФОРМУЛАХ — НЕ на числе строк.
     #
-    # Это ПУБЛИЧНАЯ студия: запрос приходит от кого угодно. Стоимость разбора
-    # растёт как 3**atoms — ПРОМЕРЕНО 2026-09-18 на `zfl.run`: 8 атомов 0.03 с,
-    # 10 атомов 0.27 с, 12 атомов 2.87 с, 14 атомов 29.6 с, 16 больше минуты.
-    # В тело запроса 256 КБ влезают десятки имён, то есть без предела один
-    # запрос занимает работника на минуты.
+    # Стоимость разбора растёт как 3**atoms: ПРОМЕРЕНО 2026-09-18 на `zfl.run` —
+    # 8 атомов 0.03 с, 10 атомов 0.27 с, 12 атомов 2.87 с, 14 атомов 29.6 с,
+    # 16 атомов больше минуты. В тело запроса 256 КБ влезают десятки имён, так
+    # что без предела публичная студия отдаёт работника на минуты одним запросом.
     #
-    # ПОЧЕМУ ПО АТОМАМ, А НЕ ПО СТРОКАМ. Значение формулы зависит ТОЛЬКО от
-    # атомов, которые в ней встречаются (`lean/LabelExact.lean`, `merge_left`).
-    # Промерено: 60 строк с формулой на 6 имён — 0.002 с, а 12 строк с формулой
-    # на 12 имён — 2.87 с. Таблица на сто тысяч строк дешева, пока каждая
-    # формула говорит о немногом; кап по строкам отказал бы ей зря.
+    # ПОЧЕМУ ПО АТОМАМ, А НЕ ПО СТРОКАМ. Первая версия капа считала строки — и
+    # была бы неверна по существу: значение формулы зависит ТОЛЬКО от атомов,
+    # которые в ней встречаются (`lean/LabelExact.lean`, `merge_left`). Промерено
+    # в тот же час: 60 строк с формулой на 6 имён — 0.002 с, а 12 строк с
+    # формулой на 12 имён — 2.87 с. То есть таблица на сто тысяч строк дешева,
+    # пока каждая формула говорит о немногом; кап по строкам отказал бы ей зря.
     #
-    # В ядре ZTL этот кап стоит с 2026-09-18 (`e8eea01`), а здесь его не было:
-    # публичная служба работала без него до 2026-09-19. SECURITY-AUDIT.md §40
-    # при этом УТВЕРЖДАЛ, что кап есть. Заявленная защита, которой нет, хуже
-    # честно названного отсутствия.
+    # SECURITY-AUDIT.md §40 УТВЕРЖДАЛ, что кап здесь стоит и зовётся E_TOOBIG.
+    # Его не было: слово не встречалось в файле ни разу, 40 имён проходили чисто.
+    # Заявленная защита, которой нет, хуже честно названного отсутствия.
     #
     # A COMPARISON IS A READING ATOM TOO (2026-09-26, the cloud red team, F4).
     # `x <= 1` is one NAME to `names_in` and one ATOM to the completion table,
@@ -887,12 +1074,21 @@ def validate(doc):
     # So: repeated plain atoms <= 10 (the old number, now on the only part that
     # costs), all plain atoms <= 64 (a generous ceiling on the table, not on cost).
     _repeated = {a for a in _used if _seen[a] > 1}
-    if len(_repeated) > MAX_ATOMS:
-        issues.append(_issue("error", "E_TOOBIG", "table",
-                             f"{len(_repeated)} plain atoms occur more than once in the "
-                             f"formulas: the exact guarantee branches on each of them, "
-                             f"so they are capped at {MAX_ATOMS} (atoms named once cost "
-                             f"almost nothing — split the question)"))
+    # THE FORM, NOT THE COUNT (2026-11-30, the curator: «определённые операторы подряд — да, не более 10 атомов, но в
+    # целом и 1000 работает»). The count above is now only the TRIGGER: past it, the formula the judge will actually
+    # read (the claim with its definitions written out, `inline_definitions`) and every defined ground are measured
+    # by `zreach.width` — the most repeated atoms open at ONE node, where the exact guarantee branches. Within
+    # MAX_SHARED the judge decides CLASSICALLY TRUE through `zreach` (ztljudge._stable) and the grade through it too
+    # (zverify._reach_exact). MEASURED 2026-11-30, every atom dirty: 100 conjuncts (x -> x) — width 1, refused here
+    # before; "xor of all <-> xor of all" — width n, still refused. Where the form cannot be read (comparisons, a
+    # cyclic definition, a parse failure) the old count refusal stands: conservative, never wider than before.
+    # PAST THE FORM, THE JUDGE SEARCHES (2026-11-30, the curator: «пускай через zfl шире формы»). No refusal on
+    # repeated atoms any more: within MAX_SHARED atoms meeting at one node the judge decides CLASSICALLY TRUE exactly by
+    # zreach; past it, by our solver zcdcl with checked evidence (a completion re-evaluated, an LRAT certificate
+    # checked by zlrat), limited to ZFL_SEARCH_CONFLICTS conflicts per question; what it does not settle within
+    # that is UNSEARCHED, never OPEN. MEASURED the same day: Peres's 33 rays (width 25) UNEARNED, CLASSICALLY FALSE in 0.02 s;
+    # PHP(8,7) needs <= 2000 conflicts (0.5 s); a parity "xor of 14 <-> xor of 14" needs 20000 (6.6 s) and stays
+    # UNSEARCHED here — parity is hard for resolution.
     if len(_used) > MAX_DISTINCT_ATOMS:
         issues.append(_issue("error", "E_TOOBIG", "table",
                              f"{len(_used)} plain atoms in the formulas: capped at "
@@ -957,6 +1153,15 @@ def validate(doc):
             issues.append(_issue("error", "E_CONVENTION", f"{at} / convention",
                                  "'a convention' marks a quantity: give the row a value (an interval for what the "
                                  "convention could fix), or it changes nothing"))
+        if r.get("uncheckable") and (r.get("status") or "").strip() != "unverified":
+            issues.append(_issue("error", "E_UNCHECKABLE", f"{at} / uncheckable",
+                                 "'no check possible any more' is said of a DIRTY statement: a checked one needs "
+                                 "no check, and a defined one is settled by its ground"))
+        if r.get("choice") and ((r.get("status") or "").strip() != "unverified" or r.get("uncheckable")):
+            issues.append(_issue("error", "E_CHOICE", f"{at} / choice",
+                                 "'chosen, not checked' is said of a DIRTY statement still to be chosen, and not "
+                                 "together with 'no check possible any more': once the choice is made, mark the row "
+                                 "verified or refuted and name the choice as its ground"))
         status = (r.get("status") or "").strip()
         if status not in STATUSES:
             issues.append(_issue("error", "E_STATUS", f"{at} / status",
@@ -1021,7 +1226,7 @@ def validate(doc):
                                  "ground. Either name what backs it — a "
                                  "supposition counts once it is named, e.g. "
                                  "by-assumption — or set the status to "
-                                 "'not verified'"))
+                                 "'dirty'"))
         # A GROUND IS AN IDENTIFIER. The sheet is space-separated, so a
         # ground with a space is silently CUT — and a ground's whole job is
         # identity, which makes a truncated one a different document that
@@ -1049,7 +1254,7 @@ def validate(doc):
         if status == "verified" and kind == "search":
             issues.append(_issue(
                 "warn", "W_SEARCH_NOT_PROOF", f"{at} / kind of ground",
-                "a search that found nothing proves no 'none' and no 'for all': the row is read as not verified. "
+                "a search that found nothing proves no 'none' and no 'for all': the row is read as dirty. "
                 "Prove it (a document or a proof as ground), or write the bound the search covered into the row "
                 "('no root with y <= 10^6') and ground THAT"))
         if (r.get("degree") or "").strip():
@@ -1062,6 +1267,22 @@ def validate(doc):
                     raise ValueError("a row with a value is a quantity; a degree belongs to a statement")
             except ValueError as exc:
                 issues.append(_issue("error", "E_DEGREE", f"{at} / degree", str(exc)))
+        # A QUANTUM QUESTION ON A ROW IS NOT READ HERE (2026-11-28, MEASURED: rows carrying "observable" / "subspace" passed
+        # with zero issues and the kernel judged them by status alone - the quantum part dropped in silence). Said, not
+        # refused: the document is a valid ZFL document; the lattice reading is the QZ judge's (qz_judge.py).
+        if str(r.get("observable") or "").strip() or str(r.get("subspace") or "").strip():
+            issues.append(_issue(
+                "warn", "W_QZ_FIELD", f"{at} / observable",
+                "this row names a quantum question (observable / subspace): the kernel does not read it and judges the "
+                "row by its status alone; the lattice reading is the QZ judge's (qz_judge.py)"))
+        if (r.get("check_cost") or "").strip():
+            try:
+                parse_cost(r["check_cost"])
+                if status == "defined":
+                    raise ValueError("a defined row is computed from other rows, it is not checked itself: put the "
+                                     "cost on the rows it is computed from")
+            except ValueError as exc:
+                issues.append(_issue("error", "E_CHECK_COST", f"{at} / cost of checking", str(exc)))
         if status == "defined" and r.get("name") in _cmp_rows:
             if expand_compares(r.get("name") or "", rows)[1]:
                 issues.append(_issue("error", "E_COMPARE_ROW", f"{at} / ground",
@@ -1085,14 +1306,11 @@ def validate(doc):
         # "cannot parse sheet entry: 'x=(0'" is not an answer to anybody.
         val = (r.get("value") or "").strip()
         if val:
-            if re.match(r"^[(\[]\s*[-\d.]+\s*,\s*[-\d.]+\s*[)\]]$", val) \
-                    and not re.match(r"^\[[^,]+,[^,]+\]$", val):
-                issues.append(_issue(
-                    "error", "E_OPEN_INTERVAL", f"{at} / value",
-                    "an open bound is not part of a value here: write the "
-                    "closed interval [0,10], or put the strictness in the "
-                    "claim — `x > 0 & x < 10`"))
-            elif val.startswith("{"):
+            # AN OPEN BOUND IS NOW A VALUE (2026-11-24, the curator's "Да. Делаем."; zgap.py): `(0,10]` excludes 0 — every
+            # reading stands at a witnessed gap from it (VR's strict order). Until that day this cell refused it
+            # (E_OPEN_INTERVAL) and sent the strictness to the claim, where `x > 0 & ln(x) <= x` never reached the ln atom
+            # (MEASURED: OPEN). A malformed one still gets the cell's own answer below.
+            if val.startswith("{"):
                 issues.append(_issue(
                     "error", "E_VALUE_SET", f"{at} / value",
                     "a choice between separate values is not a quantity: "
@@ -1102,11 +1320,11 @@ def validate(doc):
                 issues.append(_issue(
                     "error", "E_VALUE_FORM", f"{at} / value",
                     f"a search region is `? in [a, b]` with two numbers, a < b — '{val}' is not one"))
-            elif not is_question(val) and not re.match(r"^(\?|\[[^\]]+\]|[-\d][\d.,/eE+-]*)$", val):
+            elif not is_question(val) and not re.match(r"^(\?|[\[(][^\])(\[]+[\])]|[-\d][\d.,/eE+-]*)$", val):
                 issues.append(_issue(
                     "error", "E_VALUE_FORM", f"{at} / value",
-                    "a value is a number, an interval [0,10], ?, or ? in [a, b] — "
-                    f"'{val}' is none of them"))
+                    "a value is a number, an interval [0,10] (a round bracket excludes that end: (0,10]), ?, or "
+                    f"? in [a, b] — '{val}' is none of them"))
         # an unreadable unit is an answer at the cell, not an exception
         # thrown from three modules down
         unit = (r.get("unit") or "").strip()
@@ -1169,6 +1387,37 @@ def validate(doc):
     elif isinstance(_ig, str) and _ig.strip():
         issues.append(_issue("error", "E_INDEPENDENT", "independent",
                              "write true, or groups as JSON: [[\"a\", \"b\"], [\"c\"]]"))
+    # LAWS (2026-12-09): a list of propositional formulas over existing rows, each verified or unverified; numbers
+    # belong in a certificate's own `laws` (under `bounds`), not here
+    _lw = doc.get("laws")
+    if _lw not in (None, "", []):
+        if not isinstance(_lw, list):
+            issues.append(_issue("error", "E_LAW", "laws", "laws are a list: [\"~(a & b)\"] or "
+                                 "[{\"formula\": \"~(a & b)\", \"status\": \"verified\", \"ground\": \"rules\"}]"))
+        else:
+            _names = {r.get("name") for r in rows}
+            for _i, _x in enumerate(_lw):
+                at = f"laws / {_i + 1}"
+                if not isinstance(_x, dict) or not (_x.get("formula") or "").strip():
+                    issues.append(_issue("error", "E_LAW", at, "a law is a formula, or an object with a formula"))
+                    continue
+                if (_x.get("status") or "unverified") not in ("verified", "unverified"):
+                    issues.append(_issue("error", "E_LAW", at, "a law is verified (given by the rules, a "
+                                         "construction) or unverified (told)"))
+                if _x.get("status") == "verified" and not (_x.get("ground") or "").strip():
+                    issues.append(_issue("error", "E_LAW", at, "a verified law names its ground"))
+                if _COMPARES.search(_spell(_x["formula"])) or re.search(r"(?<![<>!=])=(?!=)", _x["formula"]):
+                    issues.append(_issue("error", "E_LAW", at, "a law here joins statements; an equation between "
+                                         "quantities belongs to a certificate's laws (under bounds)"))
+                    continue
+                _miss = sorted(names_in(_x["formula"]) - _names)
+                if _miss:
+                    issues.append(_issue("error", "E_LAW", at, f"no row is called {_miss}"))
+                    continue
+                try:
+                    zdegree.formalize(_spell(_x["formula"]))
+                except Exception as exc:
+                    issues.append(_issue("error", "E_LAW", at, f"not a formula: {str(exc)[:120]}"))
     _spelt = _spell((doc.get("claim") or "").strip())
     for pat, sym in _WORDS:
         _spelt = re.sub(pat, sym, _spelt)
@@ -1178,10 +1427,8 @@ def validate(doc):
                              "number. If the statement's row is a quantity, give it a value; if you meant 'the same "
                              "truth value as', compare it with a statement (p = (x > 1)); for numbers write =="))
     claim = normalise((doc.get("claim") or "").strip(), rows)
-    if claim and _COMPARES.search(claim) and any((r.get("expires_on") or "").strip() for r in rows):
-        issues.append(_issue("warn", "W_EPOCH_NUMERIC", "claim",
-                             "the time layer reads statements only: this claim compares numbers, so whether it "
-                             "survives a clock running out is not judged here — the rest of the report stands"))
+    # W_EPOCH_NUMERIC (2026-11-05 .. 2026-12-08) is retired: a numeric claim beside a clock is now read across it by
+    # the numeric floor (`epoch_numeric` in `applies`, the block after the statement epoch floor in `run`).
     if claim:
         try:
             phi = _formula(claim, {r.get("name"): r for r in rows})
@@ -1377,13 +1624,13 @@ def _spell(text):
     там, где в таблице есть числа. То есть в числовом документе `=` уже занят
     равенством, и `<->` остаётся ЕДИНСТВЕННЫМ способом написать эквиваленцию.
     Пока он не читался, логическая эквиваленция была недоступна всякому, кто
-    положил в таблицу хоть одно число — а справка студии называла `<->`
-    законным оператором. Форма проходила зелёной, вердикта не было.
+    положил в таблицу хоть одно число.
 
     Почему одной функцией на все входы. Формульный текст приходит ТРЕМЯ
     дорогами: `normalise` (claim), `_formula` (ground), `_formula_prop`
     (ground у defined-строки). Правило, записанное трижды, разойдётся —
-    это уже случилось между `zfl` и судьёй и стоило дня.
+    это у нас уже случилось между `zfl` и судьёй и стоило дня. Здесь оно
+    написано один раз и зовётся оттуда, откуда нужно.
 
     Промерено 2026-09-21: до правки claim `a <-> b` в документе С ЧИСЛАМИ
     умирал с «stray character '<'», а такой же БЕЗ чисел проходил."""
@@ -1551,7 +1798,7 @@ def _formula(text, _names):
     t = re.sub(r"\bTr\s*\(\s*([^)]+?)\s*\)", r"\1", _spell(text))
     for pat, sym in _WORDS:
         t = re.sub(pat, sym, t)
-    if re.search(r"(<=|>=|==|<|>)", t):
+    if re.search(r"(<=|>=|==|!=|≠|<|>)", t):       # != / ≠: NOT (a == b) on the floor (2026-11-24)
         return ("comparison", t)          # the sheet judge parses these
     return formalize(t)
 
@@ -1647,9 +1894,9 @@ def _row_mark(r):
     (2026-11-05, the curator: "да, делай Z"): it enters by the projection of that degree — [1,1] -> T, [0,0] -> F,
     anything between -> Z, the input value ZTL already has. The connectives are untouched and still answer only T or
     F; before this, 'a & b' at degrees 0.3 and 0.7 was EARNED while its probability is at most 3/10. A told degree
-    (an unverified row) stays Z whatever it says."""
+    (a dirty row) stays Z whatever it says."""
     m = _MARK.get(r.get("status"), "Z")
-    # A SEARCH THAT FOUND NOTHING is no proof of "none" (2026-11-06): the row enters as Z, as unchecked
+    # A SEARCH THAT FOUND NOTHING is no proof of "none" (2026-11-06): the row enters as Z, as dirty
     if m == "T" and (r.get("ground_kind") or "").strip() == "search":
         return "Z"
     if m == "T" and (r.get("degree") or "").strip():
@@ -1671,7 +1918,7 @@ def to_marking(rows):
 def to_system(rows):
     """The self-referential part, if there is one. Names a definition leans
     on that are NOT themselves defined enter as inputs carrying their own
-    status — an unverified input imported into the system, exactly as v1
+    status — a dirty input imported into the system, exactly as v1
     did it, but without anyone having to declare a genre to get there."""
     _cmp = compare_rows(rows)
     defined = {r["name"]: r for r in rows if r.get("status") == "defined" and r["name"] not in _cmp}
@@ -1709,7 +1956,11 @@ def to_book(rows):
         prov = (f"earned:{_witness(r)}"
                 if (r.get("status") == "verified" and r.get("ground"))
                 else "credit")
-        book.append((r["name"], f"{r['name']} == {r['value'].strip()}",
+        # an open bound (zgap) enters the CLAIM as its closed hull: an interval row's `x == [a,b]` compares x with a
+        # separate literal quantity and stays OPEN either way, and the claim reader has no round-bracket literal
+        # (`(0,inf]` there is a parenthesis). The sheet part keeps the bound as written.
+        hull = re.sub(r"^\((.*)$", r"[\1", re.sub(r"^(.*)\)$", r"\1]", r['value'].strip()))
+        book.append((r["name"], f"{r['name']} == {hull}",
                      f"{r['name']}={r['value'].strip()} {prov}"))
     return book
 
@@ -1741,7 +1992,7 @@ def degree_report(doc, rows, claim):
     """ZTL degrees: the claim's degree — the least and greatest probability that it is true, over every joint of its
     statements that keeps each one's own degree (zdegree.py: exact, each end proved by a witness and a dual).
     Rows without a degree count as verified [1,1], refuted [0,0], unverified [0,1] (a dirty atom, read anew at each
-    occurrence); a comparison counts by the numeric floor's verdict. A degree on an UNVERIFIED row was told, not
+    occurrence); a comparison counts by the numeric floor's verdict. A degree on a DIRTY row was told, not
     checked: where the result rests on it, a threshold verdict is held at ON CREDIT."""
     if not claim:
         return None
@@ -1761,8 +2012,13 @@ def degree_report(doc, rows, claim):
         core = num["core_formula"]
         for nc, a in (num.get("numeric_atoms") or {}).items():
             degrees[nc] = {"T": "T", "F": "F"}.get(a.get("verdict"), "Z")
+    laws = [x for x in (doc.get("laws") or []) if isinstance(x, dict) and (x.get("formula") or "").strip()]
+    law_f = [_spell(x["formula"]) for x in laws]
+    if laws and doc.get("independent"):
+        return {"refused": "laws together with independence are not computed: a law that ties statements and "
+                           "independence between them generally contradict each other"}
     told, notes = [], []
-    for name in sorted(names_in(core) - set(degrees)):
+    for name in sorted((names_in(core) | {n for f in law_f for n in names_in(f)}) - set(degrees)):
         r = by.get(name)
         if r is None:
             continue
@@ -1773,8 +2029,8 @@ def degree_report(doc, rows, claim):
         else:
             degrees[name] = {"verified": "T", "refuted": "F"}.get(r.get("status"), "Z")
     try:
-        sep = zdegree.degree(core, degrees)
-        stab = zdegree.degree(core, degrees, stable=True)
+        sep = zdegree.degree(core, degrees, laws=law_f)
+        stab = zdegree.degree(core, degrees, stable=True, laws=law_f)
         groups = doc.get("independent") if isinstance(doc.get("independent"), list) else None
         if groups:
             ind = zdegree.degree_groups(core, degrees, groups)
@@ -1785,6 +2041,8 @@ def degree_report(doc, rows, claim):
     use = ind or sep
     out = {"interval": [_fmt(sep["lo"]), _fmt(sep["hi"])], "if_stable": [_fmt(stab["lo"]), _fmt(stab["hi"])],
            "events": len(sep["events"]), "proved": "each end attained by a joint and bounded by a dual (zdegree)"}
+    if laws:
+        out["laws"] = [f + ("" if x.get("status") == "verified" else " (told)") for f, x in zip(law_f, laws)]
     if ind:
         out["independent"] = [_fmt(ind["lo"]), _fmt(ind["hi"])]
         out["stipulated"] = ("independence between the groups " + " | ".join(", ".join(g) for g in groups) +
@@ -1796,11 +2054,21 @@ def degree_report(doc, rows, claim):
         wide = dict(degrees, **{name: (zdegree.ZERO, zdegree.ONE)})
         try:
             w = (zdegree.degree_groups(core, wide, groups) if groups else
-                 zdegree.degree_independent(core, wide) if ind else zdegree.degree(core, wide))
+                 zdegree.degree_independent(core, wide) if ind else zdegree.degree(core, wide, laws=law_f))
         except zdegree.DegreeError:
             continue
         if (w["lo"], w["hi"]) != (use["lo"], use["hi"]):
             bearing.append(name)
+    # ...and which told LAWS: drop each and see whether the interval moves
+    for i, x in enumerate(laws):
+        if x.get("status") == "verified":
+            continue
+        try:
+            w = zdegree.degree(core, degrees, laws=law_f[:i] + law_f[i + 1:])
+        except zdegree.DegreeError:
+            continue
+        if (w["lo"], w["hi"]) != (use["lo"], use["hi"]):
+            bearing.append(f"law {law_f[i]}")
     if bearing:
         out["rests_on_told"] = bearing
     need = (doc.get("need") or "").strip()
@@ -1816,7 +2084,7 @@ def degree_report(doc, rows, claim):
             if verdict == "OPEN":
                 cures = [f"narrow {nm}" for nm, d in sorted(degrees.items())
                          if d == "Z" or (isinstance(d, tuple) and d[0] != d[1])] + \
-                        ([] if ind else ["stipulate independence (only if it is true)"]) + \
+                        ([] if ind or laws else ["stipulate independence (only if it is true)"]) + \
                         [f"the joint inside the group {', '.join(g)} (still unknown)" for g in (groups or [])
                          if len(g) > 1]
             if verdict != "OPEN" and bearing:
@@ -1852,13 +2120,15 @@ def applies(doc):
         # over one document instead of over every formula at once.
         # ...and it reads STATEMENTS: a claim that compares numbers is not read across the clock (2026-11-05: such a
         # claim beside a clock crashed the floor — "stray character '>'" — on a document that had passed validation;
-        # an A/B of the translator found it). Not silent: validate says so (W_EPOCH_NUMERIC).
+        # an A/B of the translator found it). Then a warning (W_EPOCH_NUMERIC); since 2026-12-08 `epoch_numeric` below.
+        # ...since 2026-12-08 a claim that compares numbers is read across the clock too, by the NUMERIC floor; one
+        # key for both (the outward `applies` keeps its shape), the floor is chosen inside `run`.
         "epoch": bool((doc.get("claim") or "").strip()) and any(
-            (r.get("expires_on") or "").strip() for r in rows)
-            and not _COMPARES.search(normalise((doc.get("claim") or "").strip(), rows)),
+            (r.get("expires_on") or "").strip() for r in rows),
         "judge": bool((doc.get("claim") or "").strip()),
         "degree": bool((doc.get("claim") or "").strip()) and (
             any((r.get("degree") or "").strip() for r in rows) or bool((doc.get("need") or "").strip())
+            or bool(doc.get("laws"))
             or bool(doc.get("independent"))),
         # a bound over the whole box, checked by the kernel on a certificate (zflcert.py)
         "bounds": bool(doc.get("bounds")) and bool(numeric_rows(rows)),
@@ -2013,41 +2283,50 @@ def unredeemable(comp_kind):
     return out
 
 
-# THE REVERSE PASS, after the verdict: which unverified inputs to check, and
+# THE REVERSE PASS, after the verdict: which dirty inputs to check, and
 # how. `zbackward` (moved from inventory/ on 2026-09-24) gives the minimal
 # sets by GUARANTEE — check them together and the target comes whatever they
 # turn out to be; a work order is written only from these — and by
 # POSSIBILITY — the target becomes reachable if the check goes the right way.
 # THE CAP IS FOR A PUBLIC SERVICE, MEASURED 2026-09-24 on this machine, both
-# targets together: 6 unverified inputs 0.12 s, 7 1.0 s, 8 1.5 s, 9 5.4 s.
+# targets together: 6 dirty inputs 0.12 s, 7 1.0 s, 8 1.5 s, 9 5.4 s.
 # zbackward's own ceiling of 9 is a notebook's; each request here pays its own.
 # 2026-09-27 (PR #4): those were SHORT claims. The count of whole judges is
 # 3 x sum_k C(u,k) 2^k (1,416 at u = 6) and each grows with the claim: u = 6 cost
 # 0.8 s at 100 characters and 23 s at 4000; u = 4, 0.65 s at 1000. With the three
 # targets now sharing one memo, u = 3 stays under 0.3 s at 2000 characters. 6 -> 3.
 BACKWARD_CAP = 3
+CLOSED_CAP = 6     # 2026-12-09: inputs tried when a closed (uncheckable) input may make a claim unredeemable: 2^6 judges
 
 
 def what_to_check(claim, marking, unverified, hold=()):
-    """Minimal sets of the claim's own unverified inputs: for EARNED, for REFUTED,
+    """Minimal sets of the claim's own dirty inputs: for EARNED, for REFUTED,
     and to SETTLE the matter either way. `hold` (2026-11-05): inputs no check can settle — chance rows, Z by a
     degree. They stay Z in the marking, and every set that would check one of them is dropped; a minimal set free of
     them stays minimal (each of its subsets is free of them too), so nothing a real check could do is lost."""
     phi = formalize(claim)
     atoms = _formula_atoms(phi)
     own = sorted(a for a in unverified if a in atoms)
-    # READ-ONCE: NO CAP (ZTL 610984c, zbackward_tree). Where every unverified input
+    # READ-ONCE: NO CAP (ZTL 610984c, zbackward_tree). Where every dirty input
     # occurs once in the claim, the reverse pass is read off the connectives' tables in
     # one walk — no judge per filling, no size cut: "a & b & c & d & e & f & g" gets its
     # one set of seven instead of a refusal. Where an input repeats, the enumeration and
     # its cap stand.
     # REPEATED INPUTS TOO (ZTL 6df2b38): the repeated ones are enumerated as worlds, the
     # rest still read off the tables — the cap stands only past REPEAT_CAP repeated inputs.
+    # THE TABLES' PASS HAS ITS OWN LIMITS (2026-12-02, found when the studio's and ZTL's zfl were merged: test_form_cap's
+    # random pool hung the reverse pass, and the public studio had carried the same stall since October). "No size cap"
+    # was true of the work per answer, not of the answer: the minimal sets can be exponentially many, and repeated
+    # inputs multiply the worlds. MEASURED 2026-12-02 (what_to_check, process time): random claims of the cost stand by
+    # number of repeated inputs - 0: worst 0.01 s (258 claims), 1: 0.02 s (12), 2: 2.89 s (18), 3-6: most over 3 s;
+    # (a1|b1)&...&(an|bn): 12 inputs 0.01 s, 14 0.02 s, 16 0.10 s, 20 over 120 s; with one input repeated in every
+    # clause, 17 inputs 0.19 s. So the tables' pass runs at most READ_ONCE_REPEATED repeated inputs and READ_ONCE_INPUTS
+    # inputs; past either the enumeration and its cap stand, and the refusal says so.
     occ = _occurrences(phi, {})
     repeated = [a for a in own if occ.get(a, 0) > 1]
-    read_once = len(repeated) <= zbackward_tree.REPEAT_CAP
+    read_once = len(repeated) <= READ_ONCE_REPEATED and len(own) <= READ_ONCE_INPUTS
     if len(own) > BACKWARD_CAP and not read_once:
-        return {"refused": f"{len(own)} unverified inputs, {len(repeated)} of them used more than "
+        return {"refused": f"{len(own)} dirty inputs, {len(repeated)} of them used more than "
                            f"once; the reverse pass is then computed up to {BACKWARD_CAP} (it calls the "
                            f"whole judge up to 3·Σ C(u,k)·2^k times)"}
     m = {a: v for a, v in marking.items() if a in atoms}
@@ -2078,6 +2357,16 @@ def what_to_check(claim, marking, unverified, hold=()):
     return out
 
 
+# MEASURED 2026-11-27 (zplan.plan, every ground dirty; a 60-100 character claim / a 1900-character one):
+# 4 grounds 0.01 / 0.36 s; 5: 0.04 / 1.05 s; 6: 0.12 / 2.83 s; 7: 0.40 / 7.85 s; 8: 1.39 / 22.19 s (3^n whole judges).
+# The plan is asked for only by a document that states costs, so 6 is paid by those who want it; beyond 6 it refuses.
+CHECK_PLAN_CAP = 6
+
+
+READ_ONCE_REPEATED = 1     # MEASURED 2026-12-02, see what_to_check
+READ_ONCE_INPUTS = 16      # MEASURED 2026-12-02, see what_to_check
+
+
 def _occurrences(phi, acc):
     if isinstance(phi, str):
         acc[phi] = acc.get(phi, 0) + 1
@@ -2085,6 +2374,40 @@ def _occurrences(phi, acc):
     for x in phi[1:]:
         _occurrences(x, acc)
     return acc
+
+
+def parse_cost(text):
+    """'3' | '0.5' | '1/2' -> a non-negative Fraction, or raise ValueError with the reason"""
+    from fractions import Fraction as _Fr
+    t = re.sub(r"\s+", "", str(text or ""))
+    try:
+        c = _Fr(t)
+    except (ValueError, ZeroDivisionError):
+        raise ValueError(f"'{text}' is not a cost: write one number in your own unit — 3, 0.5 or 1/2")
+    if c < 0:
+        raise ValueError(f"a cost of checking is not negative: got {text}")
+    return c
+
+
+def check_plan(claim, marking, checkable, rows, hold=()):
+    """THE CHEAPEST ORDER OF CHECKS (zplan.py; the optimum is a theorem, lean/ZPlan.lean). Asked for by the document:
+    with no `check_cost` on any dirty input of the claim there is no section (None). Otherwise the plan needs a
+    cost on EVERY one of them - a missing one is a refusal that names it, never a guess. `hold`: inputs no check can
+    settle (chance rows); with every other dirty input the claim has outside `checkable` they are never asked."""
+    phi = formalize(claim)
+    atoms = _formula_atoms(phi)
+    own = sorted(a for a in checkable if a in atoms)
+    by = {r.get("name"): r for r in rows}
+    costs = {a: by[a]["check_cost"] for a in own if a in by and (by[a].get("check_cost") or "").strip()}
+    if not costs:
+        return None
+    m = {a: marking.get(a, "Z") for a in atoms}
+    held = sorted(a for a in atoms if m[a] == "Z" and a not in own)
+    p = zplan.plan(phi, m, costs, hold=tuple(sorted(set(held) | (set(hold) & set(atoms)))), cap=CHECK_PLAN_CAP)
+    if "worst_case" in p:
+        p["worst_case"]["read_as"] = zplan.show(p["worst_case"]["plan"])
+    p["unit"] = "the document's own: the costs are summed as written"
+    return p
 
 
 def _formula_atoms(phi):
@@ -2269,6 +2592,153 @@ def _system_answer(claim, q, unknowns, regions=None, budget=6000, search_budget=
     return answer([(cert, how)], False, how)
 
 
+
+def inline_definitions(claim, rows, max_len=20000):
+    """The claim with every `defined` row it reaches written out in place — or None, when that cannot be done
+    faithfully (then the judge reads the passport's values, as before).
+
+    WHY (2026-11-24, measured). Handing the judge a defined row as the passport's VALUE identifies the occurrences of
+    the dirty atoms inside it: the stable step reads each name once. So `safe := ~ok | ok` with `ok` dirty came
+    back EARNED "grounded outright", while the same formula as the claim is UNEARNED, CLASSICALLY TRUE; `ok & ~ok` came back
+    REFUTED for UNEARNED, CLASSICALLY FALSE, and `~~ok` OPEN for ON CREDIT. An identification ZTL requires to be earned was
+    made by the document layer. Written out, each occurrence is read on its own and the judge decides.
+
+    Only where it is faithful: an acyclic chain of definitions (a self-referential system is the passport's own
+    business — the stable step is the point there), no `Tr(...)` in a reached ground (the claim language has no Tr:
+    it reads Z as F at each occurrence, so it is per-occurrence already), no comparison/numeric or integral row.
+    Measured on 11,448 ZFL documents on 2026-11-24: 1 verdict changed - the book's chapter 02, the three laws over
+    a dirty atom (identity & excluded_middle & noncontradiction), EARNED -> UNEARNED, CLASSICALLY TRUE, which is what the
+    same formulas give as a claim (chapter 07)."""
+    by = {r.get("name"): r for r in rows if r.get("name")}
+    cmp_names = set(compare_rows(rows))
+    defs = {n: (r.get("ground") or "") for n, r in by.items() if r.get("status") == "defined"}
+    if not defs or not (names_in(claim) & set(defs)):
+        return None
+    seen, stack = set(), []
+
+    def ok(n):
+        if n in stack:
+            return False                               # a cycle: the passport's case
+        if n in seen:
+            return True
+        g = defs[n]
+        if not g.strip() or n in cmp_names or re.search(r"\bTr\s*\(", g) or _INTEGRAL_RE.search(g) \
+                or re.search(r"(<=|>=|==|<|>)", g.replace("<->", " ").replace("->", " ")):   # arrows are not comparisons
+            return False
+        stack.append(n)
+        good = all(ok(m) for m in names_in(g) & set(defs))
+        stack.pop()
+        seen.add(n)
+        return good
+
+    if not all(ok(n) for n in names_in(claim) & set(defs)):
+        return None
+    s = claim
+    while names_in(s) & set(defs):
+        for n in names_in(s) & set(defs):
+            s = re.sub(r"(?<![\wА-Яа-яЁё])" + re.escape(n) + r"(?![\wА-Яа-яЁё])", "(" + defs[n] + ")", s)
+        if len(s) > max_len:
+            return None
+    return s
+
+
+
+_CYCLE_STABLE_CAP = 10   # repeated dirty inputs enumerated in a self-referential system: 2^10 passport passes at most
+
+
+def cyclic_stable(claim, rows):
+    """The judge's reading of a claim that reaches a SELF-REFERENTIAL system in which a dirty input occurs more than
+    once — or None when there is no such input (then nothing was identified and the passport's values stand).
+
+    WHY (2026-11-24, measured; the curator: "if it touches the cyclic ones, maybe rightly so"). inline_definitions
+    cannot write a cycle out, and the passport's stable step reads every input once: `A := (ok | ~ok) | A` came back
+    EARNED, while with each occurrence of `ok` its own input it is OPEN; the honest verdict is UNEARNED, CLASSICALLY TRUE. The
+    mirror loss exists too: `A := ok | B; B := ~ok | A` came back OPEN, and it is T in every completion of `ok`.
+    The passport itself is NOT changed (the paradox kinds are about the defined names' own self-reference, which IS
+    their definition, not an unearned identification); only the values the judge receives are.
+
+    PROVED (2026-11-27, lean/ZInputSubst.lean `V.lfp_subst_mono`, zero axioms): substituting a system's inputs, own
+    names kept, never revokes a grounding — so what the per-occurrence reading grounds, identification and every
+    completion ground the same way, and returning a settled per-occurrence verdict first is sound
+    (inventory/zinputsubst_lean_bridge.py ties fixedpoint's lfp to the kernel's on 150 systems).
+
+    The same rule as the judge's own: each occurrence of a dirty input read on its own decides EARNED / REFUTED;
+    otherwise every completion of the repeated dirty inputs (each fixed to one value) decides UNEARNED, CLASSICALLY TRUE /
+    UNEARNED, CLASSICALLY FALSE; otherwise the per-occurrence verdict stands."""
+    defs = {r.get("name"): (r.get("ground") or "") for r in rows if r.get("status") == "defined" and r.get("name")}
+    if not defs or re.search(r"(<=|>=|==|<|>)", claim.replace("<->", " ").replace("->", " ")):
+        return None
+    marks = to_marking(rows)
+    dirty = {n for n, m in marks.items() if m == "Z"}
+    reached, todo = set(), [n for n in names_in(claim) if n in defs]
+    while todo:
+        n = todo.pop()
+        if n not in reached:
+            reached.add(n)
+            todo += [m for m in names_in(defs[n]) if m in defs]
+    if not reached:
+        return None
+    # only a SELF-REFERENTIAL system: an acyclic chain is written out by inline_definitions, or (with Tr) already reads
+    # each occurrence on its own
+    def cyclic(start):
+        st, seen = [start], set()
+        while st:
+            x = st.pop()
+            for m in names_in(defs.get(x, "")):
+                if m == start:
+                    return True
+                if m in defs and m not in seen:
+                    seen.add(m)
+                    st.append(m)
+        return False
+    if not any(cyclic(n) for n in reached):
+        return None
+    occ = {}
+    for n in reached:
+        for m in re.findall(r"[A-Za-zА-Яа-яЁё_][\wА-Яа-яЁё]*", re.sub(r"\bTr\s*\(\s*([^)]+?)\s*\)", r"\1", defs[n])):
+            if m in dirty:
+                occ[m] = occ.get(m, 0) + 1
+    repeated = sorted(m for m, k in occ.items() if k > 1)
+    if not repeated or len(repeated) > _CYCLE_STABLE_CAP:
+        return None
+    # each occurrence of a repeated dirty input inside the reached definitions becomes its own dirty input
+    by = {r.get("name"): r for r in rows}
+    fresh, extra, k = [], [], {}
+    for r in rows:
+        if r.get("name") in reached:
+            def sub(mt):
+                nm = mt.group(0)
+                if nm not in repeated:
+                    return nm
+                k[nm] = k.get(nm, 0) + 1
+                new = f"{nm}__occ{k[nm]}"
+                extra.append({**by[nm], "name": new})
+                return new
+            fresh.append({**r, "ground": re.sub(r"(?<![\wА-Яа-яЁё])[A-Za-zА-Яа-яЁё_][\wА-Яа-яЁё]*", sub, r["ground"])})
+        else:
+            fresh.append(r)
+    per_occ = judge(claim, resolved_marking(fresh + extra), search=ZFL_SEARCH_CONFLICTS)
+    if per_occ["disposition"] in ("EARNED", "REFUTED"):
+        return per_occ
+    outs = set()
+    for vals in itertools.product((True, False), repeat=len(repeated)):
+        fixed = {n: v for n, v in zip(repeated, vals)}
+        rows_c = [({**r, "status": "verified" if fixed[r["name"]] else "refuted", "ground": "completion"}
+                   if r.get("name") in fixed else r) for r in rows]
+        d = judge(claim, resolved_marking(rows_c), search=ZFL_SEARCH_CONFLICTS)["disposition"]
+        outs.add("T" if d == "EARNED" else "F" if d == "REFUTED" else "?")
+        if "?" in outs or len(outs) > 1:
+            break
+    if outs in ({"T"}, {"F"}):
+        what = "true" if outs == {"T"} else "false"
+        return {**per_occ, "disposition": "UNEARNED, CLASSICALLY TRUE" if outs == {"T"} else "UNEARNED, CLASSICALLY FALSE",
+                "if_stable": repeated,
+                "why": (f"{what} in CLASSICAL logic, NOT {'earned' if what == 'true' else 'refuted'} in ZTL while {repeated} "
+                        f"{'is' if len(repeated) == 1 else 'are'} dirty: {what} in every completion (each read as one fact at all its occurrences in "
+                        f"the self-referential system); read each occurrence on its own and it is not established")}
+    return per_occ
+
+
 def run(doc, ground_registry=None):
     """Validate, then ask whichever instruments apply.
 
@@ -2327,7 +2797,8 @@ def run(doc, ground_registry=None):
         # What each ground holds, and how it came out.
         by_name = {x["name"]: x for x in rows}
         report["passport_rows"] = {
-            # outward, a never-resolved phase N is shown as the quarantine mark it hardens into (SPEC §N)
+            # outward, a never-resolved phase N is shown as the quarantine mark it hardens into (SPEC §N: the
+            # phase never escapes outward)
             name: {"kind": kind, "value": ("Z" if lfp.get(name) == N else lfp.get(name)),
                    "reads": (sorted(names_in(by_name[name].get("ground")) & set(by_name))
                              if by_name.get(name, {}).get("status") == "defined" else [])}
@@ -2440,6 +2911,20 @@ def run(doc, ground_registry=None):
                                  # solver's log and never reached the reader; the
                                  # page promised "the log names the condition".
                                  "log": list(r.get("log") or [])}
+            # A ROOT THAT IS NOT AN ANSWER AND IS NOT REFUTED IS SAID (2026-11-27, znumsolve.solve_claim): the answer
+            # kept is the root under which the claim's value is T; a root whose value is F only because a ground is
+            # dirty is not lost - the reader sees it and what it turns on, so "x = 2" is never read as "x is 2 alone"
+            _left = {n_: [t_ for t_ in ts_ if t_["answer"] not in ("now", "no")]
+                     for n_, ts_ in (r.get("roots_standing") or {}).items()}
+            _left = {n_: ts_ for n_, ts_ in _left.items() if ts_}
+            if _left:
+                report["numeric"]["roots_left"] = _left
+            # COMPARISONS READ TOGETHER (2026-12-17, znumjoint): a joint verdict carries its certificates - the ways
+            # struck out and the multipliers that strike them - so the reader can check it; a contradictory box is said.
+            if r.get("joint"):
+                report["numeric"]["joint"] = r["joint"]
+            if r.get("joint_note"):
+                report["numeric"]["joint_note"] = r["joint_note"]
             # THE ANSWER TRAVELS WITH ITS DISPOSITION. The numeric floor has
             # always known the two-valued answer (the core's verdict under
             # it) and, on credit, the side it leans to; this report kept
@@ -2562,7 +3047,9 @@ def run(doc, ground_registry=None):
             # not-earned to earned. This is the architecture the draft
             # already states: quarantine is the Z-set of the stable step's
             # least fixed point, and ZTL is the greedy reading ON TOP of it.
-            r = judge(claim, resolved_marking(rows))
+            # WRITTEN OUT, where that is faithful (2026-11-24): see inline_definitions.
+            inlined = inline_definitions(claim, rows)
+            r = judge(inlined, resolved_marking(rows), search=ZFL_SEARCH_CONFLICTS) if inlined else (cyclic_stable(claim, rows) or judge(claim, resolved_marking(rows), search=ZFL_SEARCH_CONFLICTS))
         except Exception as exc:
             issues.append(_issue("error", "E_UNREADABLE", "claim",
                                  f"the instruments could not read this "
@@ -2571,8 +3058,10 @@ def run(doc, ground_registry=None):
         report["judge"] = {"verdict": r["verdict"],
                            "disposition": r["disposition"],
                            "grade": r["grade"],
-                           "unverified": sorted(r["unverified"]),
-                           "why": r.get("why")}
+                           "dirty": sorted(r["unverified"]),
+                           "unverified": sorted(r["unverified"]),   # the older name; see STATUS_ALIASES
+                           "why": r.get("why"),
+                           **({"claim_inlined": inlined} if inlined else {})}
         # A DEFINED ROW CANNOT BE VERIFIED (29.09, blind cloud test): "verify
         # ['may_sign']" sent a reader to check a formula, and "verify ['L']"
         # sent one to check a paradox whose refusal is permanent. The list of
@@ -2636,24 +3125,63 @@ def run(doc, ground_registry=None):
                                       else "") + f"{_chance} carry a degree between 0 and 1: chance — no document "
                                       "settles it; the probability is in the degree section, and only the observed "
                                       "outcome (the row then verified or refuted, without a degree) makes it T or F")
-        _checkable = sorted(set(r["unverified"]) - set(_chance))
-        if _chance:
-            # the core's reason names every Z input to verify; a chance row is not one to verify
+        _closed = sorted(n for n in r["unverified"] if n in _byn and _byn[n].get("uncheckable"))
+        _choice = sorted(n for n in r["unverified"] if n in _byn and _byn[n].get("choice"))
+        _checkable = sorted(set(r["unverified"]) - set(_chance) - set(_closed) - set(_choice))
+        if _choice:
+            # A CHOICE IS NOT A CHECK (2026-12-22): the disposition stays as the core computed it; the answer under each
+            # choice is the judge's own, the other rows as they are marked. Above the cap nothing is claimed.
+            _cb = resolved_marking(rows)
+            _cf = inline_definitions(claim, rows) or claim
+            _ch = {"rows": _choice}
+            if len(_choice) <= CLOSED_CAP:
+                _ch["answers"] = [
+                    {"choice": dict(zip(_choice, v)),
+                     "disposition": judge(_cf, dict(_cb, **dict(zip(_choice, v))), search=ZFL_SEARCH_CONFLICTS)["disposition"]}
+                    for v in itertools.product(("T", "F"), repeat=len(_choice))]
+            report["judge"]["choice"] = _ch
+            report["judge"]["why"] = ((report["judge"].get("why") or "") + ("; " if report["judge"].get("why")
+                                      else "") + f"{_choice} is a choice to make, not a fact to check" + (
+                                      ": " + ", ".join(" & ".join(k if x == "T" else f"~{k}" for k, x in a["choice"].items())
+                                                       + f" gives {a['disposition']}" for a in _ch["answers"])
+                                      if "answers" in _ch else ""))
+        if _closed:
+            report["judge"]["why"] = ((report["judge"].get("why") or "") + ("; " if report["judge"].get("why")
+                                      else "") + f"{_closed} can no longer be checked: what rests on them stays on "
+                                      "credit for good")
+        if _chance or _closed or _choice:
+            # the core's reason names every Z input to verify; a chance row is not one to verify, nor a closed one
             _w = report["judge"].get("why") or ""
             _w = _w.replace(f"verify {sorted(r['unverified'])} (it could still turn either way)",
                             f"verify {_checkable} (it could still turn either way)" if _checkable
                             else "no check settles it")
             report["judge"]["why"] = _w.replace(f"check {sorted(r['unverified'])} (", f"check {_checkable} (")
         if _checkable:
-            report["what_to_check"] = what_to_check(claim, resolved_marking(rows), _checkable, hold=_chance)
+            report["what_to_check"] = what_to_check(claim, resolved_marking(rows), _checkable, hold=sorted(_chance + _choice))
+            _cp = check_plan(claim, resolved_marking(rows), _checkable, rows, hold=sorted(_chance + _choice))
+            if _cp is not None:
+                report["check_plan"] = _cp
         # The grade stands as the core computed it; what the marking could
         # not say is added beside it rather than folded into it.
         touched = sorted(dead & names_in(claim))
+        # A CLOSED INPUT makes the claim unredeemable only if no check still possible can settle it: `g | h` with g
+        # closed is still earned by checking h true, `g & h` still refuted by h false. Every outcome of the checkable
+        # inputs is tried (at most CLOSED_CAP of them, 2^k judges); above the cap nothing is claimed.
+        _movable = sorted(_checkable + _choice)                 # a choice still to be made can settle the claim too
+        if _closed and len(_movable) <= CLOSED_CAP:
+            _base = resolved_marking(rows)
+            _f = inline_definitions(claim, rows) or claim
+            def _settles(vals):
+                m = dict(_base, **dict(zip(_movable, vals)))
+                return side(judge(_f, m, search=ZFL_SEARCH_CONFLICTS)["disposition"]) is not None
+            if not any(_settles(v) for v in itertools.product(("T", "F"), repeat=len(_movable))):
+                touched = sorted(set(touched) | set(_closed))
         if touched and r["grade"] == "until-verification":
             report["judge"]["credit"] = "UNREDEEMABLE"
             report["judge"]["unredeemable"] = touched
 
-    if what["epoch"]:
+    _numeric_claim = bool(claim) and bool(_COMPARES.search(claim))
+    if what["epoch"] and not _numeric_claim:
         # One crossing per declared event: everything held by that event's
         # clock returns to the mark AT ONCE (an event is not a sequence of
         # private misfortunes), and the claim is read on both sides of it.
@@ -2674,7 +3202,7 @@ def run(doc, ground_registry=None):
         def _judge_once(mk):
             k = _key(mk)
             if k not in _judged:
-                _judged[k] = judge(claim, mk)
+                _judged[k] = judge(claim, mk, search=ZFL_SEARCH_CONFLICTS)
             return _judged[k]
         for ev in sorted(events):
             # The crossing is applied to the ROWS, not to the marking, so
@@ -2709,6 +3237,45 @@ def run(doc, ground_registry=None):
                 # grounds: only a verdict that survives EVERY crossing reads
                 # none of them (EpochBoundary).
                 "survives": b["disposition"] == a["disposition"]})
+        report["epoch"] = staged
+
+    if what["epoch"] and _numeric_claim:
+        # THE CLOCK ACROSS A NUMERIC CLAIM (2026-12-08, the curator: "time matters for the planets — cyclicity").
+        # The same crossing as the statement floor above, read by the numeric floor: at each declared event the rows
+        # held by its clock lose their ground (status unverified, ground empty — exactly what `rows_after` does
+        # there), and the claim's NUMERIC disposition is read on both sides. Nothing new is decided: the numeric
+        # floor already reads a dirty value as ON CREDIT (verified [2,3] > 1 -> EARNED, dirty -> ON CREDIT,
+        # measured 2026-12-08); this only asks it the question on both sides of the clock. Each side is a fresh `run`
+        # of the document with the clocks stripped, so the two sides are judged by the very instrument that judges
+        # the document without a clock, and the recursion has nowhere to go.
+        def _side(rs):
+            d = dict(doc, rows=[{k: v for k, v in r.items() if k != "expires_on"} for r in rs])
+            out = run(d, ground_registry=ground_registry)
+            if not out.get("ok") or "numeric" not in out.get("report", {}):
+                raise ValueError("; ".join(i.get("hint", i.get("code", "")) for i in out.get("issues", []))
+                                 or "the numeric floor gave no disposition")
+            return out["report"]["numeric"]["disposition"]
+        events = {}
+        for r in rows:
+            ev = (r.get("expires_on") or "").strip()
+            if ev:
+                events.setdefault(ev, []).append(r["name"])
+        staged = []
+        try:
+            b = _side(rows)
+            for ev in sorted(events):
+                gone = set(events[ev])
+                a = _side([dict(r, status="unverified", ground="") if r["name"] in gone else r for r in rows])
+                # the same shape as the statement floor's entries (the studio reads before.verdict / before.grade):
+                # here the "verdict" IS the numeric disposition and the grade names the floor that read it
+                staged.append({"event": ev, "expires": sorted(events[ev]), "floor": "numeric",
+                               "before": {"verdict": b, "grade": "numeric floor", "disposition": b},
+                               "after": {"verdict": a, "grade": "numeric floor", "disposition": a},
+                               "survives": b == a})
+        except Exception as exc:
+            issues.append(_issue("error", "E_UNREADABLE", "claim",
+                                 f"the epoch floor could not read this numeric claim: {exc}"))
+            return {"ok": False, "issues": issues}
         report["epoch"] = staged
 
     if what["ledger"]:

@@ -73,11 +73,14 @@ RECEIPT_VERSION = "ztl-receipt-1"
 PROVIDER_NAME = "ztl"
 ATTESTATION_TYPE = "ZTL_JUDGMENT"
 
-STATUS_OF = {"EARNED": "EARNED", "REFUTED": "REFUTED", "EARNED IF STABLE": "EARNED_IF_STABLE",
-             "REFUTED IF STABLE": "REFUTED_IF_STABLE", "ON CREDIT": "ON_CREDIT", "OPEN": "OPEN",
+# THE SIGNED WORDS DO NOT MOVE WITH THE JUDGE'S (2026-12-31): the judge renamed its two classical dispositions, and the
+# receipts go on saying EARNED_IF_STABLE / REFUTED_IF_STABLE, because that word is an agreement with those who read them.
+# It changes only together with them (the notice went out the same day), under a new PROTOCOL_VERSION.
+STATUS_OF = {"EARNED": "EARNED", "REFUTED": "REFUTED", "UNEARNED, CLASSICALLY TRUE": "EARNED_IF_STABLE",
+             "UNEARNED, CLASSICALLY FALSE": "REFUTED_IF_STABLE", "ON CREDIT": "ON_CREDIT", "OPEN": "OPEN",
              None: "NO_VERDICT", "E": "NO_VERDICT"}
 # A disposition not in this table is REFUSED (HTTP 500, no receipt), never signed under a guessed status: on
-# 2026-10-29 the judge gained EARNED/REFUTED IF STABLE and this endpoint signed them as NO_VERDICT for a day.
+# 2026-10-29 the judge gained its two classical dispositions and this endpoint signed them as NO_VERDICT for a day.
 ATTESTATION_STATUS = "UNVERIFIED"     # the consumer, not the provider, sets VERIFIED (see above)
 
 

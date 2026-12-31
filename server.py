@@ -63,8 +63,8 @@ mcp = MCPServer(
     instructions=("ZTL judges a claim written as a ZFL table. Call `language` for the columns "
                   "and rules, see `examples` for complete documents, then call `judge`. "
                   "A compound claim is judged T or F; a claim that is a single name answers with "
-                  "that name's own value, which is Z while it is unverified or rests on "
-                  "something unverified. Put the formula itself in the claim for a T/F verdict. "
+                  "that name's own value, which is Z while it is dirty or rests on "
+                  "something dirty. Put the formula itself in the claim for a T/F verdict. "
                   "A row whose value is `?` is an unknown; equalities linear in the unknowns are "
                   "solved, also when an interval [lo,hi] (a tolerance) multiplies an unknown. The "
                   "unknown's exact range is reported under `solved` when every interval enters to "
@@ -102,7 +102,7 @@ async def judge(document: dict[str, Any] | str) -> dict[str, Any]:
     Returns:
         The verdict with its disposition and grade, the receipt, the
         instruments that applied, the issues found, and what the core read.
-        Read the verdict WITH its disposition: T EARNED = established; F REFUTED = false; F OPEN or Z OPEN = NOT ESTABLISHED, it could still turn either way (do not report it as false) — `why` and `unverified` say what to check; ON CREDIT = holds only on an unverified ground. A compound claim gets T or F; a claim that is a single name gets that name's own value, Z while unverified.
+        Read the verdict WITH its disposition: T EARNED = established; F REFUTED = false; F OPEN or Z OPEN = NOT ESTABLISHED, it could still turn either way (do not report it as false) — `why` and `unverified` (the dirty names) say what to check; UNEARNED, CLASSICALLY TRUE / UNEARNED, CLASSICALLY FALSE = true / false in CLASSICAL logic only, NOT earned / NOT refuted in ZTL; ON CREDIT = holds only on a dirty ground. A compound claim gets T or F; a claim that is a single name gets that name's own value, Z while dirty.
         The full report is returned whatever `ask` says.
     """
     return await anyio.to_thread.run_sync(tools.judge, document, limiter=WORKERS)
@@ -118,7 +118,7 @@ async def check_steps(request: dict[str, Any] | str) -> dict[str, Any]:
 
     Returns:
         The chain's verdict (its weakest step) and each step's: EARNED = same solutions on the domain;
-        ON CREDIT = the same, on an unverified domain; REFUTED = a solution is lost (e.g. cancelling a factor that
+        ON CREDIT = the same, on a dirty domain; REFUTED = a solution is lost (e.g. cancelling a factor that
         can be 0) or gained (e.g. clearing a denominator where the original was undefined), with the witness and
         the cause; E = the step divides by an expression that is 0 for every value. A request above the public
         limits is refused with the reason (ok: false, refused).
@@ -139,7 +139,7 @@ async def judge_naive(universe: dict[str, Any] | str) -> dict[str, Any]:
         Per set: the members and non-members the definitions ground, and a passport for each membership they
         leave undecided — PARADOX (no stipulation can repair it), UNDERDETERMINED (consistent; a decision is
         owed), INTRINSIC, INPUT (verify the given cell), DOWNSTREAM (inherits a quarantine). Per claim: EARNED /
-        REFUTED / EARNED IF STABLE / REFUTED IF STABLE / OPEN, the cells it rests on with their passports, and for
+        REFUTED / UNEARNED, CLASSICALLY TRUE / UNEARNED, CLASSICALLY FALSE / OPEN, the cells it rests on with their passports, and for
         a universal claim the instances left undecided. Oversized requests are refused with the reason.
     """
     return await anyio.to_thread.run_sync(tools.judge_naive, universe, limiter=WORKERS)

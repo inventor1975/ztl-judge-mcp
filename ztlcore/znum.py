@@ -35,6 +35,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 
 from ztljudge import judge                              # noqa: E402
+from zgap import gap, is_gap, mark                     # noqa: E402  (a strict bound: zgap.py)
+import zlogexact as _zl                                # noqa: E402  (exact logarithms of rationals)
 
 INF = math.inf
 EARNED, CREDIT = "earned", "credit"
@@ -116,7 +118,7 @@ def qty(lo, hi, provenance=CREDIT, witness=None, discrete=None, unit=None,
     was a choice, and the default was the wrong way round."""
     lo, hi = num(lo), num(hi)
     assert provenance in (EARNED, CREDIT)
-    if lo > hi:
+    if lo > hi or (lo == hi and (is_gap(lo) or is_gap(hi))):
         # An INVERTED interval is the purest empty reading set there is,
         # and until 2026-08-12 it was an `assert` — the same mistake as the
         # lattice case, caught the same day by the curator's Vasya/Petya
@@ -130,6 +132,12 @@ def qty(lo, hi, provenance=CREDIT, witness=None, discrete=None, unit=None,
     if step is not None:
         tlo = lo if lo == -INF else Fraction(math.ceil(lo / step)) * step
         thi = hi if hi == INF else Fraction(math.floor(hi / step)) * step
+        # A STRICT BOUND ON A LATTICE (zgap, 2026-11-24): an excluded end that is itself a lattice point gives way to
+        # the next one — an int x with 0 < x reads from 1. The witnessed gap is one step.
+        if is_gap(lo) and tlo == lo:
+            tlo = tlo + step
+        if is_gap(hi) and thi == hi:
+            thi = thi - step
         if tlo > thi:
             # no lattice point inside the bounds: the reading set is EMPTY.
             # Not an exception any more — a status the floor computes and
@@ -190,8 +198,12 @@ def bare(x):
 
 
 # ------------------------------------------- the lift: interval arithmetic
-def _iv_add(a, b): return (a[0] + b[0], a[1] + b[1])
-def _iv_sub(a, b): return (a[0] - b[1], a[1] - b[0])
+# EXCLUDED ENDS (zgap, 2026-11-24). For independent readings an end of a sum is attained iff both ends that make it
+# are, so it is excluded iff either is; a product's extreme is excluded iff EVERY corner reaching it uses an excluded end
+# (a closed 0 factor attains 0 whatever the other factor is). Decorrelated readings only widen the set, so the marks stay
+# sound wherever these operations are used; an operation that does not keep them reads the end as closed (wider, sound).
+def _iv_add(a, b): return (mark(a[0] + b[0], is_gap(a[0]) or is_gap(b[0])), mark(a[1] + b[1], is_gap(a[1]) or is_gap(b[1])))
+def _iv_sub(a, b): return (mark(a[0] - b[1], is_gap(a[0]) or is_gap(b[1])), mark(a[1] - b[0], is_gap(a[1]) or is_gap(b[0])))
 
 
 def _iv_mul(a, b):
@@ -202,19 +214,33 @@ def _iv_mul(a, b):
     # a*b <= 0 was Z where it is T, and [0,0]·[-inf,inf] was (nan, nan). No
     # verdict was ever false (nan made every comparison Z), but forced ones
     # were lost.
-    ps = [Fraction(0) if (x == 0 or y == 0) else x * y for x in a for y in b]
-    return (min(ps), max(ps))
+    ps = []
+    for x in a:
+        for y in b:
+            v = Fraction(0) if (x == 0 or y == 0) else x * y
+            ex = ((is_gap(x) and not (y == 0 and not is_gap(y)))
+                  or (is_gap(y) and not (x == 0 and not is_gap(x))))
+            ps.append((v, ex))
+    lo, hi = min(v for v, _ in ps), max(v for v, _ in ps)
+    return (mark(lo, all(ex for v, ex in ps if v == lo)), mark(hi, all(ex for v, ex in ps if v == hi)))
 
 
 def _iv_div(a, b):
-    if b[0] <= 0 <= b[1]:
+    if b[0] <= 0 <= b[1] and not (b[0] == 0 and is_gap(b[0])) and not (b[1] == 0 and is_gap(b[1])):
         return None                       # divisor may be 0: undefined (§25 echo)
+    # A DIVISOR APART FROM 0 (zgap, 2026-11-24): (0, h] has no 0 reading, its reciprocals run [1/h, inf).
+    # An INFINITE end is a limit, never a reading, so its reciprocal 0 is an excluded end too: 1/x over (0, inf) is
+    # (0, inf), not [0, inf).
+    if b[0] == 0:                         # an excluded 0 at the low end
+        return _iv_mul(a, (mark(1 / b[1], is_gap(b[1])) if b[1] not in (INF, -INF) else gap(0), INF))
+    if b[1] == 0:                         # ... at the high end
+        return _iv_mul(a, (-INF, mark(1 / b[0], is_gap(b[0])) if b[0] not in (INF, -INF) else gap(0)))
     # 1/±inf is an EXACT zero, not the float 0.0. A finite float passed for
     # an infinity downstream — `fmt` printed it as -∞ and `_on_lattice` put
     # it off every lattice — and the live service refuted `k == 0/d` for an
     # int k that can be 0: a false verdict, found 2026-09-24 in the audit.
-    inv = (Fraction(0) if b[1] in (INF, -INF) else 1 / b[1],
-           Fraction(0) if b[0] in (INF, -INF) else 1 / b[0])
+    inv = (gap(0) if b[1] in (INF, -INF) else mark(1 / b[1], is_gap(b[1])),
+           gap(0) if b[0] in (INF, -INF) else mark(1 / b[0], is_gap(b[0])))
     return _iv_mul(a, inv)
 
 
@@ -261,12 +287,16 @@ def _iv_sqrt(a, k=None):
                                а не вердикт — ровно как деление на возможный ноль
         интервал >= 0       -> зажим [sqrt(lo), sqrt(hi)]
     """
-    if a[1] < 0:
+    if a[1] < 0 or (a[1] == 0 and is_gap(a[1])):
         raise _NoReadings("sqrt of a strictly negative quantity")
     if a[0] < 0:
         return None
-    lo, hi = _rat_sqrt(a[0], k), _rat_sqrt(a[1], k)
-    return (lo[0], hi[1])
+    # AN UNBOUNDED TOP (2026-11-24, found by lean2zfl's reading of `x ^ (1/2 : ℝ) = √x` over (0, inf)): the root of
+    # inf is inf. Until then `_rat_sqrt(inf)` raised AttributeError ('float' has no numerator) out of the evaluator.
+    lo = _rat_sqrt(a[0], k)
+    hi = (INF, INF) if a[1] == INF else _rat_sqrt(a[1], k)
+    # an excluded end stays excluded only where the root is exact (a bracket's side is not a reading anyway)
+    return (mark(lo[0], is_gap(a[0]) and lo[0] == lo[1]), mark(hi[1], is_gap(a[1]) and hi[0] == hi[1]))
 
 
 def _unit_sqrt(u):
@@ -405,7 +435,18 @@ def _integral_scale(I, qs2, hull):
 
 
 def _ev_integral(args, quantities):
-    """∫_a^b f dx over the sheet's readings: the kernel-checked enclosure for EVERY value of f's parameters and of the
+    """∫ inside a claim: the judge's limit slot is set aside for the search, and restored."""
+    saved, _LIMITS[0] = _LIMITS[0], None
+    try:
+        return _ev_integral_inner(args, quantities)
+    finally:
+        _LIMITS[0] = saved
+
+
+def _ev_integral_inner(args, quantities):
+    """The certificate search inside it reads its integrand OUTSIDE the judge's limit marks (zfunc.FloorLimit): a piece
+    the floor cannot read stops that piece, as everywhere in the certificate line — never an endless split.
+    ∫_a^b f dx over the sheet's readings: the kernel-checked enclosure for EVERY value of f's parameters and of the
     limits (moving limits by zintegral.check_limits), or None (undecided) when no certificate was found. Units: f's
     unit times the limits' unit. A reversed pair of point limits is the negated integral."""
     import zintegral as _ZI                  # zintegral imports zcertify imports znum: read lazily
@@ -562,6 +603,7 @@ def _ev_linear(expr, quantities):
     except (_NotLinear, KeyError):
         return None
     lo = hi = c
+    lo_ex = hi_ex = False                 # an end of the form is excluded iff a term's end making it is (zgap)
     used = set(seen)
     ped = {n for n in seen if quantities[n]["prov"] == CREDIT}
     for _, (coef, name) in terms.items():
@@ -577,7 +619,9 @@ def _ev_linear(expr, quantities):
                       or (x == INF and 1) or 0) if isinstance(a, float) \
             or isinstance(b, float) else sorted((coef * a, coef * b))
         lo, hi = lo + ends[0], hi + ends[1]
-    return (lo, hi), ped, used, step, unit
+        lo_ex = lo_ex or is_gap(a if coef > 0 else b)
+        hi_ex = hi_ex or is_gap(b if coef > 0 else a)
+    return (mark(lo, lo_ex), mark(hi, hi_ex)), ped, used, step, unit
 
 
 # ---------------------------------- the quadratic fragment, read coherently
@@ -663,6 +707,111 @@ def _poly(expr, quantities, counter, seen=None):
                         unit, None)
         raise _NotLinear()
     raise _NotLinear()
+
+
+# A POLYNOMIAL IDENTITY IS READ EXACTLY (2026-11-25, the curator's "расширяем": lean2zfl's finite sums). The parabola
+# reading stops at degree 2 per name and never multiplies different names, so Σ_{i=1}^{n} i² = n(n+1)(2n+1)/6 — a
+# cubic — came back OPEN (MEASURED that day), as did even x**3 == x*(x*x). Here the DIFFERENCE of the sides is expanded
+# as a polynomial with rational coefficients in the box's names (+ − ×, ÷ by a non-zero constant, integer powers): when
+# it is the ZERO polynomial, the sides agree at EVERY reading — exact algebra, no bracket. Only that case decides; a
+# non-zero difference falls through to the interval paths unchanged. A `sample` (one number per occurrence), a unit,
+# or any other operation gives up. A Python reading: no Lean twin (ring normalisation is Mathlib's `ring`).
+_MPOLY_TERMS = 4000
+
+
+def _mpoly(expr, quantities):
+    """expr as {monomial: Fraction}, a monomial a sorted tuple of (name, exponent); raises _NotLinear outside"""
+    if isinstance(expr, (int, Fraction)) and not isinstance(expr, bool):
+        return {(): Fraction(expr)} if expr != 0 else {}
+    if isinstance(expr, str):
+        q = quantities[expr]
+        if q.get("no_readings"):
+            raise _NoReadings(f"{expr}: {q['no_readings']}")
+        if q.get("sample") or q.get("unit"):
+            raise _NotLinear()
+        if q["lo"] == q["hi"] and not isinstance(q["lo"], float):
+            return {(): Fraction(q["lo"])} if q["lo"] != 0 else {}
+        return {((expr, 1),): Fraction(1)}
+    if not isinstance(expr, tuple):
+        raise _NotLinear()
+    op, *args = expr
+
+    def add(a, b, sign=1):
+        out = dict(a)
+        for m, c in b.items():
+            v = out.get(m, 0) + sign * c
+            if v:
+                out[m] = v
+            else:
+                out.pop(m, None)
+        return out
+
+    def mul(a, b):
+        out = {}
+        for m1, c1 in a.items():
+            for m2, c2 in b.items():
+                d = dict(m1)
+                for n, e in m2:
+                    d[n] = d.get(n, 0) + e
+                m = tuple(sorted(d.items()))
+                v = out.get(m, 0) + c1 * c2
+                if v:
+                    out[m] = v
+                else:
+                    out.pop(m, None)
+        if len(out) > _MPOLY_TERMS:
+            raise _NotLinear()
+        return out
+    if op == "sum":
+        out = {}
+        for a in args[0]:
+            out = add(out, _mpoly(a, quantities))
+        return out
+    if op in ("add", "sub"):
+        return add(_mpoly(args[0], quantities), _mpoly(args[1], quantities), 1 if op == "add" else -1)
+    if op == "mul":
+        return mul(_mpoly(args[0], quantities), _mpoly(args[1], quantities))
+    if op == "div":
+        b = _mpoly(args[1], quantities)
+        if set(b) != {()}:
+            raise _NotLinear()                           # ÷ 0 or ÷ a variable: not a polynomial
+        return {m: c / b[()] for m, c in _mpoly(args[0], quantities).items()}
+    if op == "pow" and isinstance(args[1], (int, Fraction)) and Fraction(args[1]).denominator == 1 \
+            and 0 <= args[1] <= 64:
+        base, out = _mpoly(args[0], quantities), {(): Fraction(1)}
+        for _ in range(int(args[1])):
+            out = mul(out, base)
+        return out
+    if op == "pow":
+        # c^(Σ a_k n_k + b), c a POSITIVE rational, the exponent linear: c^b · Π (c^n_k)^a_k, each c^n_k one more
+        # atom (a key "c^n_k" no ZFL name can spell). c^x > 0 is defined at every real x, and c^(x+y) = c^x c^y — so a
+        # zero difference in these atoms is a zero difference at every reading. Any other base or exponent gives up.
+        base, ex = _mpoly(args[0], quantities), _mpoly(args[1], quantities)
+        if set(base) != {()} or base[()] <= 0:
+            raise _NotLinear()
+        c = base[()]
+        b = ex.get((), Fraction(0))
+        if b.denominator != 1 or abs(b) > 64:
+            raise _NotLinear()
+        mono = []
+        for m, a in ex.items():
+            if m == ():
+                continue
+            if len(m) != 1 or m[0][1] != 1 or "^" in m[0][0]:
+                raise _NotLinear()
+            mono.append((f"{c}^{m[0][0]}", a))
+        if c == 1:
+            return {(): Fraction(1)}
+        return {tuple(sorted(mono)): c ** int(b)}
+    raise _NotLinear()
+
+
+def _poly_identity(e1, e2, quantities):
+    """True when e1 − e2 is the zero polynomial; None when that is not read (or the difference is not zero)"""
+    try:
+        return True if not _mpoly(("sub", e1, e2), quantities) else None
+    except (_NotLinear, _NoReadings, KeyError, ZeroDivisionError, TypeError):
+        return None
 
 
 def _at(p, q, x):
@@ -1535,6 +1684,7 @@ class _ThreadSlot:
 
 
 _MEMO = _ThreadSlot()   # {node: result} while ONE reading runs (zcertify._reading_one), else None — per thread
+_LIMITS = _ThreadSlot()   # the floor limits met while ONE comparison is read (per thread); compare() reports them
 
 
 def _ev(expr, quantities):
@@ -1598,7 +1748,17 @@ def _ev_tree(expr, quantities):
         rx, px, ux, _, _ = _ev(args[0], quantities)
         side = _zf._side(rx) if rx is not None and not any(isinstance(v, float) for v in rx) else 0
         want = [1] if side == 1 else ([2] if side == -1 else [1, 2])
-        evs = {i: _ev(args[i], quantities) for i in want}
+        evs = {}
+        for i in want:
+            try:
+                evs[i] = _ev(args[i], quantities)
+            except _NoReadings:
+                if len(want) == 1:
+                    raise
+                # AN UNDECIDED BRANCH WITH NO READINGS (2026-11-25): where the condition is not decided, a branch that
+                # has no value is undefined at PART of the readings — a mark, as at the edge of a domain, never E
+                # ("no readings at all"): the other branch's readings exist.
+                return None, set(), names_in(args[0]) & set(quantities), None, None
         ped = px.union(*[e[1] for e in evs.values()])
         used = ux.union(*[e[2] for e in evs.values()])
         units = [e[4] for e in evs.values()]
@@ -1640,10 +1800,34 @@ def _ev_tree(expr, quantities):
         if any(e[0] is None for e in evs):
             return None, ped, used, None, unit
         try:
+            if op in _zf.INTWORDS:
+                # THE INTEGER WORDS (VR/Numbers/Division.lean's twin): on the integer lattice only. A point that is not
+                # an integer has no reading (VR has no such operation on it); a continuous range is a mark.
+                for e in evs:
+                    lo_, hi_ = e[0]
+                    if lo_ == hi_ and not isinstance(lo_, float) and Fraction(lo_).denominator != 1:
+                        raise _NoReadings(f"{op} of a non-integer {fmt(lo_)}: the integer words read integers only")
+                    if e[3] != 1 and lo_ != hi_:
+                        return None, ped, used, None, unit
+                iv = _zf.INTFUNCS[op](*[e[0] for e in evs])
+                return iv, ped, used, (1 if iv is not None else None), unit
             if op in _zf.UNARY:
                 iv = _zf.UNARY[op](evs[0][0])
+            elif op == "pow" and evs[1][3] == 1 and evs[1][0][0] != evs[1][0][1]:
+                # an exponent ON THE INTEGER LATTICE with a range (a natural variable, 2026-11-24): the power over
+                # every integer of the range, not exp(n ln x) — which needs x > 0 and would read x^n at x = 0 as a mark
+                iv = _zf.iv_pow_intrange(evs[0][0], evs[1][0])
             else:
                 iv = _zf.BINARY[op](evs[0][0], evs[1][0])
+        except _zf.FloorLimit as why:
+            # the floor cannot read it: for the JUDGE a mark with its reason, never E (zfunc.FloorLimit, 2026-11-24).
+            # Only inside compare() (the slot is set): a certificate search outside it stops on the piece as before —
+            # read as a mark there, zintegral's search for exp(tan x) near pi/2 split the unreadable piece without end
+            # (MEASURED: test_redteam_taylor timed out at 900 s; green in seconds before).
+            if _LIMITS[0] is None:
+                raise _NoReadings(str(why))
+            _LIMITS[0].append(f"{op}: {why}")
+            return None, ped, used, None, unit
         except _zf.NoReadings as why:
             raise _NoReadings(str(why))
         return iv, ped, used, None, unit
@@ -1730,7 +1914,17 @@ ZERO_DIV_AS_Z = [False]   # TEST-ONLY sabotage: the pre-2026-11-05 reading (an e
 def compare(kind, e1, e2, quantities):
     """A numeric atom. Verdict by the generating principle over intervals:
     T if forced under every reading, F if the negation is forced, else Z.
-    Returns (verdict, credit_pedigree, quantities_read)."""
+    Returns (verdict, credit_pedigree, quantities_read, why). A Z that rests on a floor limit says so in `why`
+    ("FLOOR LIMIT: ..."), so the order issued is not "measure" (2026-11-24)."""
+    _LIMITS[0] = []
+    v, ped, used, why = _compare(kind, e1, e2, quantities)
+    lim, _LIMITS[0] = _LIMITS[0], None
+    if v == "Z" and why is None and lim:
+        why = "FLOOR LIMIT: " + "; ".join(sorted(set(lim)))
+    return v, ped, used, why
+
+
+def _compare(kind, e1, e2, quantities):
     try:
         r1, p1, u1, s1, un1 = _ev(e1, quantities)
         r2, p2, u2, s2, un2 = _ev(e2, quantities)
@@ -1764,8 +1958,24 @@ def compare(kind, e1, e2, quantities):
             return ("T" if sg == 0 else "F"), ped, used, None
         except (_NotLinear, ZeroDivisionError, KeyError):
             pass                            # something is still a box: as before
+    # EXACT LOGARITHMS OF RATIONALS (zlogexact, 2026-11-24): at a point where every name is pinned, a difference built
+    # from ln/log10 of rationals is c + Σ r_p ln p, exactly — an EQUALITY like log_8 64 = 2 is decided, which a bracket
+    # never does. Anything it cannot read exactly falls through to the interval path below, unchanged.
+    if _zl.has_log(e1) or _zl.has_log(e2):
+        try:
+            sg = _zl.ev(("sub", e1, e2), quantities).sign()
+        except (_zl.NotExact, ZeroDivisionError, KeyError):
+            sg = None
+        if sg is not None:
+            if kind == "le":
+                return ("T" if sg <= 0 else "F"), ped, used, None
+            if kind == "lt":
+                return ("T" if sg < 0 else "F"), ped, used, None
+            return ("T" if sg == 0 else "F"), ped, used, None
     if r1 is None or r2 is None:
         return "Z", ped, used, None       # undefined subterm: mark, not verdict
+    if _poly_identity(e1, e2, quantities):  # the sides are ONE polynomial: equal at every reading (see _mpoly)
+        return ("F" if kind == "lt" else "T"), ped, used, None
     # A NAME IS ONE NUMBER ACROSS THE WHOLE CLAIM (the curator's word,
     # 2026-09-24, in two steps): (1) for numbers m - m = 0, and m - m != 0
     # only for a `sample`, where each occurrence is a separate act of
@@ -1811,21 +2021,37 @@ def compare(kind, e1, e2, quantities):
         # against an unlimited capacity came back OPEN instead of REFUTED.
         # The difference is undefined there; the separate bounds still decide.
         joint = None
+    # AN EXCLUDED END DECIDES (zgap, 2026-11-24): d < 0 holds when d's top is 0 but excluded — every reading stands
+    # a witnessed gap below 0 (VR's rlt) — and d == 0 fails when 0 is an excluded end (apartness, VR's rapart).
+    def _pos(x):                           # every reading of an end-x side is > 0
+        return x > 0 or (x == 0 and is_gap(x))
+
+    def _neg(x):
+        return x < 0 or (x == 0 and is_gap(x))
+
+    def _zero(d):
+        return d[0] == 0 and d[1] == 0 and not is_gap(d[0]) and not is_gap(d[1])
+    v = "Z"
     if joint is not None:
         d = joint[0]
         if kind == "le":
-            v = "T" if d[1] <= 0 else ("F" if d[0] > 0 else "Z")
+            v = "T" if d[1] <= 0 else ("F" if _pos(d[0]) else "Z")
         elif kind == "lt":
-            v = "T" if d[1] < 0 else ("F" if d[0] >= 0 else "Z")
+            v = "T" if _neg(d[1]) else ("F" if d[0] >= 0 else "Z")
         else:
-            v = "T" if d == (0, 0) else ("F" if d[0] > 0 or d[1] < 0 else "Z")
-    elif kind == "le":
-        v = "T" if r1[1] <= r2[0] else ("F" if r1[0] > r2[1] else "Z")
-    elif kind == "lt":
-        v = "T" if r1[1] < r2[0] else ("F" if r1[0] >= r2[1] else "Z")
-    else:                                  # equality within exactness (§13:
-        d = _iv_sub(r1, r2)                # only forced equality is earned)
-        v = "T" if d == (0, 0) else ("F" if d[0] > 0 or d[1] < 0 else "Z")
+            v = "T" if _zero(d) else ("F" if _pos(d[0]) or _neg(d[1]) else "Z")
+    if joint is None or v == "Z":
+        # THE SEPARATE BOUNDS ALSO SPEAK when the joint reading leaves the atom open (2026-11-24): both readings are
+        # supersets of the true one, so a verdict either forces is sound — and only the separate path keeps the
+        # excluded ends of products and quotients (x*x > 0 over (0, inf): the joint parabola reads 0 as reached).
+        if kind == "le":
+            v2 = "T" if r1[1] <= r2[0] else ("F" if _pos(_iv_sub(r1, r2)[0]) else "Z")
+        elif kind == "lt":
+            v2 = "T" if _neg(_iv_sub(r1, r2)[1]) else ("F" if r1[0] >= r2[1] else "Z")
+        else:                              # equality within exactness (§13:
+            d = _iv_sub(r1, r2)            # only forced equality is earned)
+            v2 = "T" if _zero(d) else ("F" if _pos(d[0]) or _neg(d[1]) else "Z")
+        v = v2 if joint is None else (v2 if v2 != "Z" else v)
     if kind == "eq" and v == "Z":          # lattice miss: an int-typed side
         for sa, rb in ((s1, r2), (s2, r1)):   # can never equal a point
             if sa is not None and rb[0] == rb[1] \

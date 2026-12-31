@@ -165,7 +165,7 @@ def _read_mark(atom, v):
     happened to act as Z."""
     v2 = v.strip().upper() if isinstance(v, str) else v
     if v2 not in MARKS:
-        hint = (" — 'M' is zverify's mark; here the unverified mark is Z"
+        hint = (" — 'M' is zverify's mark; here the dirty mark is Z"
                 if v2 == "M" else "")
         raise ValueError(f"unknown mark {v!r} for {atom!r}: a mark is T, F, "
                          f"Z or E{hint}")
@@ -183,7 +183,7 @@ def _full(phi, marking):
 def _kernel(m):
     """What the KERNEL is allowed to see. An absent subject reaches the
     connectives as an ordinary mark, and this is a measured decision, not a
-    convenience: distinguishing 'no subject' from 'not yet checked' changes no
+    convenience: distinguishing 'no subject' from 'dirty' changes no
     verdict anywhere (`lab/desc/`), because E is not a value of the logic — it
     is a fact about the claim's subject. So the kernel is left exactly as it
     was, and the distinction is spent where it was measured to bite: on the
@@ -213,7 +213,7 @@ def _forced(phi, m):
     LOAD-BEARING, so the responsible atoms fall out of one evaluation
     instead of n probes.
 
-    The label tracks UNCHECKED atoms only, and it is a SOUND
+    The label tracks DIRTY atoms only, and it is a SOUND
     OVER-APPROXIMATION of the load-bearing ones. The sound half is now
     PROVED, not merely measured: `lean/Receipt.lean`, `receipt_complete`,
     empty axiom list — for the whole language and every valuation, a
@@ -332,6 +332,16 @@ def _happened(phi, m, budget=None):
     Поэтому бюджет добавлен во ВХОД, чтобы обходить вход не приходилось."""
     k = _kernel(m)
     v = ev(phi, k)
+    if budget is None:
+        # PAST THE OLD COUNT, THE GRADE GOES BY FORM (2026-11-30). zfl refused every claim with more than
+        # _EXACT_REPEATED repeated plain atoms; it now admits those within zreach's form cap, and on them the grade's
+        # old exact walk is exponential in the COUNT — MEASURED today: six independent blocks "xor of 10 <-> xor of
+        # 10", 60 atoms, width 10: 31 s, all of it zverify._values. So past the count the grade gets the budget of
+        # the old count: over it each bit takes the exact pass `zreach` (lean/ZReach.lean) and refuses aloud only
+        # where that pass refuses by form — `check_budget_never_lies`: a budget never changes a grade, it only
+        # replaces it with a refusal. At or under the count nothing changes: no budget, the old exact path.
+        if _past_count(phi, m):
+            budget = 2 ** _EXACT_REPEATED
     g = grade(phi, _grade_marking(m), budget)
     unver = sorted(a for a in _atoms(phi) if m.get(a, Z) == Z)
     gone = sorted(a for a in _atoms(phi) if m.get(a) == E)
@@ -374,7 +384,8 @@ def join(text_a, text_b, operator, marking=None):
     m = _full(("and", a, b), marking)          # one shared marking for both
     ra, rb = _happened(a, m), _happened(b, m)
     vj = BINOPS[operator](ra["verdict"], rb["verdict"])
-    gj = grade((_BIN[operator], a, b), _grade_marking(m))
+    jphi = (_BIN[operator], a, b)
+    gj = grade(jphi, _grade_marking(m), 2 ** _EXACT_REPEATED if _past_count(jphi, m) else None)
     return {"left": ra, "right": rb, "operator": _OP_NAME[operator],
             "joined_formula": _show((_BIN[operator], a, b)),
             "verdict": vj, "grade": gj,
@@ -424,6 +435,12 @@ def _joint(phi, m, unv):
     не могут. Та же семья, что первый рог Менона: функция отвечала верно на
     свой вопрос, а спрашивали её не о том."""
     unv = [a for a in unv if a in _atoms(phi)]
+    if _past_count(phi, m):
+        # PAST THE OLD COUNT NOTHING IS SAID HERE (2026-11-30, MEASURED: a 3-CNF of 91 clauses over 30 atoms spent
+        # 740 s in this function — two exact grades per ground, each exponential in the repeated atoms). Under the
+        # grade's budget a grade may be a refusal, and "no single ground moves it" would then rest on refusals:
+        # the list is left empty — no claim — rather than said on that ground.
+        return []
     if len(unv) < 2:
         return []
     return [] if any(_moves(phi, m, a) for a in unv) else list(unv)
@@ -487,7 +504,7 @@ def _besides(unv, gone):
     """Name what did not matter — without pretending the two are one thing."""
     bits = []
     if unv:
-        bits.append(f"the unverified {unv}")
+        bits.append(f"the dirty {unv}")
     if gone:
         bits.append(f"the subjectless {gone}")
     return " nor ".join(bits)
@@ -534,7 +551,28 @@ def _no_subject(gone):
             "answer in either direction")
 
 
-def judge(text, marking=None, budget=None):
+# THE TWO CLASSICAL VERDICTS, named here and nowhere else (renamed 2026-12-31, the curator: everyone read the old names, which
+# began with EARNED and REFUTED and ended with "if stable", as earned and refuted). True (false) in
+# classical logic, where a dirty atom has one value at all its occurrences; in ZTL settled neither way. The new names CONTAIN the word EARNED and a comma: never test a disposition by startswith / endswith / `in`
+# a string, and never split a list of them by commas - ask `side` or `classical_only`.
+CLASSICALLY_TRUE = "UNEARNED, CLASSICALLY TRUE"
+CLASSICALLY_FALSE = "UNEARNED, CLASSICALLY FALSE"
+OLD_NAMES = {"EARNED IF" + " STABLE": CLASSICALLY_TRUE, "REFUTED IF" + " STABLE": CLASSICALLY_FALSE}   # in records before 2026-12-31
+
+
+def classical_only(disposition):
+    """Is this one of the two classical verdicts (true or false classically, earned neither way)? Old names are known."""
+    return OLD_NAMES.get(disposition, disposition) in (CLASSICALLY_TRUE, CLASSICALLY_FALSE)
+
+
+def side(disposition):
+    """Which way a disposition points: T for EARNED and CLASSICALLY TRUE, F for REFUTED and CLASSICALLY FALSE, else None.
+    It is a DIRECTION, not a warrant: only EARNED and REFUTED are settled in ZTL."""
+    d = OLD_NAMES.get(disposition, disposition)
+    return T if d in ("EARNED", CLASSICALLY_TRUE) else F if d in ("REFUTED", CLASSICALLY_FALSE) else None
+
+
+def judge(text, marking=None, budget=None, search=None):
     """Triage a claim by its WARRANT, not merely its truth. The verdict alone
     cannot tell 'earned' from 'true-on-credit', nor 'refuted' from 'not yet
     established' — the warranty GRADE does, and it names the weak link.
@@ -543,18 +581,24 @@ def judge(text, marking=None, budget=None):
                 is T) — grounded outright.
       REFUTED   F under every read of every occurrence — false regardless of
                 the marks.
-      EARNED IF STABLE
+      UNEARNED, CLASSICALLY TRUE
                 not settled read by read, but T in every completion of the
                 dirty atoms (every cleaning): true once they are verified,
                 to either value; for a claim about the world, if each dirty
                 atom stands for one fact at all its
                 occurrences (`if_stable` names the repeated ones, which is
                 enough; not necessarily the fewest). Verifying settles it.
-      REFUTED IF STABLE
+      UNEARNED, CLASSICALLY FALSE
                 the mirror: F in every completion.
       ON CREDIT verdict T now, but some completion makes it F — a
                 verification can kill it.
       OPEN      not established — the completions disagree; verify.
+      UNSEARCHED not established, and nothing CHECKED says how the completions stand: the claim is past the form
+                cap of `zreach` (too many repeated dirty atoms meet at one node) and our searcher `zcdcl`
+                brought no evidence within its limit — so neither OPEN nor ON CREDIT, which are statements
+                about the completions, may be said. The verdict is still given.
+                (Named UNSEARCHED, not UNSETTLED, 2026-11-30, the curator's «да»: QZ's judge uses UNSETTLED for
+                "the stable reading settles nothing" — the completions disagree — a different fact.)
       E         not established, and it CANNOT BE: what the claim rests on has
                 no subject. Not a fifth kind of ignorance — the same fourth
                 corner `znumjudge` has reported since 2026-08-12, arriving here
@@ -569,7 +613,7 @@ def judge(text, marking=None, budget=None):
     that can never be filled.
 
     This is the sort a plain truth-check and a proof kernel do NOT give: which
-    conclusions ride on something unchecked, and exactly which link that is."""
+    conclusions ride on something dirty, and exactly which link that is."""
     r = check(text, marking, budget)
     v, g, unv, gone = (r["verdict"], r["grade"],
                        r["unverified"], r["absent"])
@@ -590,7 +634,7 @@ def judge(text, marking=None, budget=None):
         # Still T, and still on credit: the verdict is not the judge's to
         # revise here. What changes is whether the credit can EVER be redeemed.
         disp = "ON CREDIT"
-        why = (f"true only on credit — rides the unverified {unv}; "
+        why = (f"true only on credit — rides the dirty {unv}; "
                "if one flips, the claim can die" if unv else
                f"true only on credit, and the credit CANNOT BE REDEEMED — it "
                f"rides {gone}, which has no subject to verify")
@@ -603,13 +647,13 @@ def judge(text, marking=None, budget=None):
         why = f"not established — verify {unv} (it could still turn either way)"
         if gone:
             why += f"; {gone} is not on that list — it has no subject"
-    # IF STABLE, by completions (2026-10-29, evening; the curator's decision after two cloud reviews). A claim whose
+    # CLASSICALLY TRUE, by completions (2026-10-29, evening; the curator's decision after two cloud reviews). A claim whose
     # forced outcome is undecided (every occurrence read on its own) may still be settled
     # under the STABLE reading, where each atom reads the same at all its occurrences, i.e. in every completion of the
-    # dirty atoms by T or F. True in every completion: EARNED IF STABLE; false in every completion: REFUTED IF STABLE.
+    # dirty atoms by T or F. True in every completion: UNEARNED, CLASSICALLY TRUE; false in every completion: UNEARNED, CLASSICALLY FALSE.
     # The first definition (afternoon) used the grade's refinements, which keep Z among their values, and so tied the
-    # label to ZTL's own verdicts on dirty atoms: p -> p was OPEN while ~(p & ~p) was EARNED IF STABLE, though both are
-    # true in every completion. MEASURED on the regression pool (14,530 dirty cells): EARNED IF STABLE 950 -> 2,440,
+    # label to ZTL's own verdicts on dirty atoms: p -> p was OPEN while ~(p & ~p) was UNEARNED, CLASSICALLY TRUE, though both are
+    # true in every completion. MEASURED on the regression pool (14,530 dirty cells; under the old names): EARNED IF STABLE 950 -> 2,440,
     # REFUTED IF STABLE 1,014 -> 1,470; EARNED (2,450) and REFUTED (1,274) are the forced T and F, unchanged.
     # Cost: only REPEATED dirty atoms are enumerated. With them fixed, every other dirty atom occurs once, and on a
     # formula where each atom occurs once the forced outcome is exact (the reads of an atom that occurs once are its
@@ -630,25 +674,36 @@ def judge(text, marking=None, budget=None):
         disp = "REFUTED"
         why = (f"false under every read of every occurrence, whatever {_besides(unv, gone)} turn out to be"
                if unv or gone else "grounded false")
-    elif len(repeated) <= _STABLE_CAP:
-        # classics first, decided in ONE place (zread.stable): one value per atom, every completion
-        stable = zread_stable(phi, k)
+    elif (stable := _stable(phi, k, repeated, search))[0] is not None:
+        stable, stable_why = stable
         if stable in (T, F):
             if_stable = repeated
             what = "true" if stable == T else "false"
-            disp = "EARNED IF STABLE" if stable == T else "REFUTED IF STABLE"
-            why = (f"{what} in every cleaning of the dirty atoms (once they are verified, to either value; for a claim "
-                   f"about the world, if each dirty atom stands for one fact at all its occurrences) "
-                   f"(it is enough that {if_stable} do: no other dirty atom occurs twice); read each occurrence on "
-                   f"its own and the matter is not established (verify the dirty atoms to settle it outright)")
+            disp = CLASSICALLY_TRUE if stable == T else CLASSICALLY_FALSE
+            # CLASSICAL FIRST (2026-12-22, the curator: "it means true in classical logic; true in ZTL is EARNED alone").
+            why = (f"{what} in CLASSICAL logic, NOT {'earned' if stable == T else 'refuted'} in ZTL while {dirty} "
+                   f"{'is' if len(dirty) == 1 else 'are'} dirty: {what} whichever value, true or false, each dirty atom has, "
+                   f"provided it has one value at all its occurrences (it is enough that {if_stable} do); "
+                   f"read each occurrence on its own and it is not established")
     else:
         # Over the cap the grade still decides one direction: a hereditary T (F) is T (F) in every completion —
         # when no constant Z occurs (a constant is read freely, the grade fixes it).
         if disp in ("EARNED", "REFUTED") and not _has_const_z(phi):
             if_stable = repeated
-            disp += " IF STABLE"
-        why += (f"; stability not searched: {len(repeated)} repeated dirty atoms exceed the cap of {_STABLE_CAP} "
-                f"(2^{len(repeated)} passes)" + ("; settled by the warranty grade instead" if if_stable else ""))
+            what = "true" if disp == "EARNED" else "false"
+            why = f"{what} in CLASSICAL logic, NOT {disp.lower()} in ZTL while {dirty} {'is' if len(dirty) == 1 else 'are'} dirty; {why}"
+            disp = CLASSICALLY_TRUE if disp == "EARNED" else CLASSICALLY_FALSE
+        why += (f"; stability not searched: {stable[1]}" + ("; settled by the warranty grade instead" if if_stable else ""))
+        # UNSEARCHED, NOT OPEN / ON CREDIT (2026-11-30, the curator's «да»). OPEN says "the completions disagree" and ON
+        # CREDIT "some completion makes it F": both are statements about the completions, and here the completions
+        # were not searched. A label that would depend on a search not made is replaced by one that says so; the
+        # verdict itself (the forward reading) is still given. zfl never sends such a claim (its form cap is below
+        # zreach's), so only a direct call of the judge can meet it.
+        if not if_stable and disp in ("OPEN", "ON CREDIT"):
+            why = (f"not settled, and the completions were not searched ({stable[1]}): the verdict is {v} now; "
+                   f"verify {unv} to settle it outright" if unv else
+                   f"not settled, and the completions were not searched ({stable[1]}): the verdict is {v} now")
+            disp = "UNSEARCHED"
     # EARNED and REFUTED are the forced T and F, nothing else: a hereditary grade without them (only with a
     # constant Z, which no refinement touches) is not a settlement.
     if disp in ("EARNED", "REFUTED") and lv != (T if disp == "EARNED" else F):
@@ -660,7 +715,7 @@ def judge(text, marking=None, budget=None):
             disp, why = "OPEN", "not established"
     # The declaration is billed, always — an absence that removes a settlement
     # is a claim about the world, and must be contestable as one.
-    joint = ([] if disp in ("EARNED", "REFUTED", "E") or disp.endswith("IF STABLE")
+    joint = ([] if disp in ("EARNED", "REFUTED", "E", "UNSEARCHED") or classical_only(disp)
              else _joint(phi, _full(phi, marking), unv))
     if joint:
         why += (f"; and NO SINGLE ground moves it — {joint} must be filled"
@@ -673,7 +728,81 @@ def _has_const_z(phi):
     return phi == Z if isinstance(phi, str) else any(_has_const_z(c) for c in phi[1:])
 
 
-_STABLE_CAP = 16   # repeated dirty atoms enumerated for IF STABLE: 2^16 forced passes at most
+_STABLE_CAP = 16   # repeated dirty atoms enumerated for CLASSICALLY TRUE on the OLD path only (a literal Z in the claim)
+_EXACT_REPEATED = 10   # repeated dirty atoms the grade walks exactly with no budget (zfl.MAX_ATOMS, the old gate)
+
+
+def _past_count(phi, m):
+    """More than _EXACT_REPEATED repeated dirty atoms: past what zfl admitted before 2026-11-30, where the grade's exact
+    walk is exponential in the count — there the grade takes its budget path and `_joint` says nothing."""
+    occ = {}
+    _occurrences(phi, occ)
+    return sum(1 for a, n in occ.items() if n > 1 and m.get(a, Z) in (Z, E)) > _EXACT_REPEATED
+
+
+def _stable(phi, k, repeated, search=None):
+    """CLASSICALLY TRUE: one value per atom, every completion of the dirty atoms -> (T | F | N, None) or (None, why refused).
+
+    THE CAP IS ON THE FORM, NOT ON THE COUNT (2026-11-30, the curator: «определённые операторы подряд — да, не более
+    10 атомов, но в целом и 1000 работает»). The old path (`zread.stable`) enumerated all 2^r completions of the r
+    repeated dirty atoms, so it was capped at r <= 16 — MEASURED today, every atom dirty: a conjunction of 20 (x -> x)
+    took 11.2 s, 24 more than 60 s, though its conjuncts share nothing. `zreach` enumerates an atom only at the lowest
+    node where two branches meet, and refuses aloud past `zreach.CAP` atoms open at ONE node: the same conjunction of
+    100 is 0.001 s, while "xor of all atoms <-> xor of all atoms" (every atom meets at the root) is refused by its
+    form. The answer is the same set of values: lean/ZReach.lean (zero axioms) — the pass never misses a value — and
+    every value it reports carries a witness re-evaluated by `ev`. A literal Z in the claim is outside ZReach's Fm:
+    there the old path stands, with its old cap. So does every claim with at most _EXACT_REPEATED repeated dirty atoms —
+    the documents zfl admitted before — word for word: on small claims the old path is the cheaper one (MEASURED
+    2026-11-30, 200 s of random formulas: worst 0.08 s on it, 0.82 s with zreach on every claim)."""
+    if len(repeated) <= _EXACT_REPEATED:
+        return zread_stable(phi, k), None
+    if not _has_const_z(phi) and all(v in (T, F, Z) for v in k.values()):
+        import zreach
+        r = zreach.reach(phi, {a: k.get(a, Z) for a in _atoms(phi)}, "completion", max_work=None)
+        if "refused" in r:
+            got = _stable_by_search(phi, k, search)
+            if got[0] is not None:
+                return got
+            return None, r["refused"] + "; " + got[1]
+        vals = r["values"]
+        return (T if vals == frozenset((T,)) else F if vals == frozenset((F,)) else N), None
+    if len(repeated) <= _STABLE_CAP:
+        # classics first, decided in ONE place (zread.stable): one value per atom, every completion
+        return zread_stable(phi, k), None
+    return None, f"{len(repeated)} repeated dirty atoms exceed the cap of {_STABLE_CAP} (2^{len(repeated)} passes)"
+
+
+_SEARCH_CONFLICTS = 20000   # the SEARCHER's limit (zcdcl), never a verdict: past it the claim stays UNSEARCHED. A caller
+                            # may pass its own (judge(..., search=N)); zfl passes ZFL_SEARCH_CONFLICTS (a public service)
+
+
+def _stable_by_search(phi, k, limit=None):
+    """PAST ZREACH'S FORM, A SEARCH THAT BRINGS ITS OWN EVIDENCE (2026-11-30, the curator: «свой… не хочется сторонне
+    зависеть»). `zcdcl` (our conflict-driven solver) asks: can a completion make the claim F? can one make it T? A
+    "yes" is a completion, re-evaluated here by `ev`; a "no" is an LRAT certificate, checked here by `zlrat` — the
+    Python twin of lean/ZLrat.lean's `check`, whose soundness is proved on the empty axiom list. Only what is CHECKED
+    counts: T in every completion (no completion makes it F) -> T; F in every completion -> F; a completion each way
+    -> N. A search that hits its limit, or evidence that fails its check, settles nothing: (None, why), and the claim
+    stays UNSEARCHED. The rule of 2026-10-09 — search outside, check in ZTL — with the search ours."""
+    import zcdcl
+    import zlrat
+    fixed = {a: v for a, v in k.items() if v in (T, F)}
+    found = {}
+    for target in (F, T):
+        res, ev_or_cert = zcdcl.can_be(phi, fixed, target, max_conflicts=limit or _SEARCH_CONFLICTS)
+        if res == "YES":
+            m2 = dict(k, **ev_or_cert)
+            if ev(phi, {a: m2.get(a, F) for a in _atoms(phi)}) != target:
+                return None, "the searcher's completion failed its re-evaluation (a searcher bug: nothing is said)"
+            found[target] = True
+        elif res == "NO":
+            cnf, steps = ev_or_cert
+            if not zlrat.check_formula(cnf, steps):
+                return None, "the searcher's certificate was rejected by the LRAT check (a searcher bug: nothing is said)"
+            return (T if target == F else F), None
+        else:
+            return None, f"our searcher (zcdcl) stopped at its limit of {limit or _SEARCH_CONFLICTS} conflicts without evidence"
+    return N, None
 
 
 def _occurrences(phi, acc):
@@ -730,7 +859,7 @@ def load_claims(path):
     return claims
 
 
-DISPOSITIONS = ("EARNED", "EARNED IF STABLE", "ON CREDIT", "OPEN", "REFUTED IF STABLE", "REFUTED", "E")
+DISPOSITIONS = ("EARNED", CLASSICALLY_TRUE, "ON CREDIT", "OPEN", "UNSEARCHED", CLASSICALLY_FALSE, "REFUTED", "E")
 
 
 def ledger(claims):
@@ -807,7 +936,7 @@ def _read(op, va, vb, vj):
         return f"glued: the {op}-claim is earned ({va} {op} {vb} = T)"
     if Z in (va, vb):
         return (f"not glued: a mark reached the join ({va} {op} {vb} = {vj}); "
-                f"nothing spoke against, something is unverified")
+                f"nothing spoke against, something is dirty")
     return f"not glued: {va} {op} {vb} = {vj} — the {op}-claim is not met"
 
 
@@ -913,7 +1042,7 @@ if __name__ == "__main__":
     print("\n3. hand it both and an operator — glued, with a report:")
     _print_join(join("p -> q", "~r", "∧", {"p": T, "q": T, "r": F}))
 
-    print("\n4. one ground left unverified — the mark reaches the join:")
+    print("\n4. one ground left dirty — the mark reaches the join:")
     _print_join(join("p", "q", "∧", {"p": T}))                 # q left Z
 
     print("\n5. the same two, a different operator — glued this time:")
@@ -940,7 +1069,7 @@ if __name__ == "__main__":
     assert _nc["atom"] == "q" and _nc["settles"]                # checking q ends it
     assert not next_check("a & b", {})["settles"]               # one of two: narrows
     # ---- the fourth corner, reached by declaration (2026-08-19)
-    print("\n  NO SUBJECT vs NOT YET CHECKED — the two silences")
+    print("\n  NO SUBJECT vs DIRTY — the two silences")
     _CASE = "weapon_carries_trace & suspect_was_present"
     for _label, _mk in (
             ("the weapon has not been identified",

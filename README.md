@@ -5,7 +5,7 @@ The judge of **ZTL (Zero-Trust Logic)** as an MCP server, the code behind the ho
     https://api.ztljudge.com/mcp        (streamable HTTP, no sign-in)
 
 An agent writes a claim as a ZFL table (its grounds, which of them are verified, the claim) and the judge answers
-with a verdict and a disposition — EARNED, EARNED IF STABLE, ON CREDIT, OPEN, REFUTED IF STABLE, REFUTED — and what is
+with a verdict and a disposition — EARNED; UNEARNED, CLASSICALLY TRUE; ON CREDIT; OPEN; UNEARNED, CLASSICALLY FALSE; REFUTED — and what is
 still unverified. Nothing here calls a language model: every answer is computed by the ZTL core in `ztlcore/`.
 
 ## Tools

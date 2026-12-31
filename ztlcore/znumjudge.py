@@ -78,7 +78,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 
-from ztljudge import judge                                  # noqa: E402
+from ztljudge import judge, side, classical_only                                  # noqa: E402
 import zfunc as _zfunc                                     # noqa: E402
 from znum import Integrand, names_in                       # noqa: E402
 from znum import (EARNED, CREDIT, INF, qty, compare, num,   # noqa: E402
@@ -90,10 +90,14 @@ _VAL = r"-?\d+(?:\.\d+)?(?:/\d+)?"      # 5, 0.75, 8/3 — read exactly
 # `inf` is admissible as a bound on either side and as a point value: an
 # unlimited capacity is a legitimate declaration, not a syntax error
 # (needed the moment a sheet had to say "lifts any weight whatsoever").
+# A STRICT BOUND (zgap, 2026-11-24): `(` or `)` excludes that end — `x=(0,inf]` reads x > 0, a witnessed gap.
 _QTY = re.compile(
-    rf"^(?P<name>\w+)=(?:\[(?P<lo>{_VAL}|-inf|inf),(?P<hi>{_VAL}|inf|-inf)\]"
+    rf"^(?P<name>\w+)=(?:(?P<lb>[\[(])(?P<lo>{_VAL}|-inf|inf),(?P<hi>{_VAL}|inf|-inf)(?P<rb>[\])])"
     rf"|(?P<point>{_VAL}|-inf|inf)|(?P<unk>\?))$")
-_CMP = re.compile(r"(<=|>=|==|<|>)")
+_CMP = re.compile(r"(<=|>=|==|!=|<|>)")
+
+
+from zgap import gap as _gap               # noqa: E402
 
 
 def _num(s):
@@ -112,9 +116,9 @@ def parse_quantities(text):
     quantities, marks = {}, {}
     parts, depth, cur = [], 0, ""
     for c in text:                       # split on commas outside brackets
-        if c == "[":
+        if c in "[(":
             depth += 1
-        elif c == "]":
+        elif c in "])":
             depth -= 1
         if c == "," and depth == 0:
             parts.append(cur); cur = ""
@@ -130,6 +134,10 @@ def parse_quantities(text):
                 lo = hi = _num(m.group("point"))
             else:
                 lo, hi = _num(m.group("lo")), _num(m.group("hi"))
+                if m.group("lb") == "(":
+                    lo = _gap(lo)
+                if m.group("rb") == ")":
+                    hi = _gap(hi)
             # trailing tokens: discreteness | provenance | unit (free order)
             prov, wit, discrete, unit, sample = CREDIT, None, None, None, False
             convention = False
@@ -228,7 +236,8 @@ def _parse_arith(s, quantities):
                 depth += 1
             elif c in "([":
                 depth -= 1
-            elif c in level and depth == 0:
+            elif c in level and depth == 0 and not (c == "*" and "*" in (s[i - 1], s[i + 1:i + 2])):
+                # (a `*` of `**` is not a product: the power is read below, after the sign)
                 # A SIGN, NOT AN OPERATOR: a `+`/`-` right after another operator or an opening paren is the sign of
                 # its operand (`x0 - -19`, `a * -b`, as Python's ast.unparse writes them). Splitting there left an
                 # empty side — "malformed arithmetic: ''" (found 2026-10-13 by the ztl-stand soundness audit, seven
@@ -286,7 +295,7 @@ def _parse_arith(s, quantities):
         if "_pi" not in quantities:
             quantities["_pi"] = qty(_zfunc.PI[0], _zfunc.PI[1], EARNED, "zfunc.PI: a proved bracket of pi")
         return "_pi"
-    m = re.match(r"^(exp|ln|log10|atan|tan|sin|cos|pow|min|max|ifpos_d|ifpos|besselj0|besselj1|berp|beip|ber|bei)\(", s)
+    m = re.match(r"^(exp|ln|log10|atan|tan|sin|cos|pow|min|max|ifpos_d|ifpos|besselj0|besselj1|berp|beip|ber|bei|idiv|mod|dvd|fact|choose|gcd|lcm|fib|totient|isprime|floor|ceil)\(", s)
     if m and s.endswith(")") and _closes_last(s, len(m.group(1))):
         inner = s[len(m.group(1)) + 1:-1]
         parts, depth, start = [], 0, 0
@@ -299,10 +308,37 @@ def _parse_arith(s, quantities):
                 parts.append(inner[start:i])
                 start = i + 1
         parts.append(inner[start:])
-        want = 2 if m.group(1) in ("pow", "min", "max") else (3 if m.group(1).startswith("ifpos") else 1)
+        want = 2 if m.group(1) in ("pow", "min", "max", "idiv", "mod", "dvd", "choose", "gcd", "lcm") else (3 if m.group(1).startswith("ifpos") else 1)
         if len(parts) != want:
             raise ValueError(f"{m.group(1)} takes {want} argument(s), got {len(parts)}: {s!r}")
         return (m.group(1), *[_parse_arith(x, quantities) for x in parts])
+    # AN INTEGER POWER, `x**n` (2026-11-24, with the strict bound; `^` stays the core's XOR): n a literal integer,
+    # read as the product it abbreviates — VR's vpow is repeated multiplication — so x**2 - 2*x + 1 is the polynomial
+    # the exact readers already hold (one name, one number) and not exp(2 ln x). n = 0 is 1, n < 0 is 1 / x**|n|.
+    # Split at the FIRST top-level `**`; the exponent must be a literal (2**3**2 is refused, not guessed). Read BEFORE the parentheses are stripped —
+    # `(x)**(2)` starts and ends with one — and AFTER a leading sign, which the unary rule below takes first.
+    depth = 0
+    for i in range(len(s) - 1 if not s.startswith(("-", "+")) else 0):   # a leading sign first: -x**2 = -(x²)
+        c = s[i]
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+        elif depth == 0 and s[i:i + 2] == "**":
+            base, ex = s[:i], s[i + 2:].strip()
+            ex = ex[1:-1].strip() if ex.startswith("(") and ex.endswith(")") and _closes_last(ex, 0) else ex
+            if not re.match(r"^-?\d+$", ex):
+                raise ValueError(f"a power x**n takes a literal integer n (got {ex!r}); a real exponent is pow(x, y)")
+            n = int(ex)
+            if abs(n) > POW_MAX_EXPONENT:
+                raise ValueError(f"x**{n}: the exponent is capped at {POW_MAX_EXPONENT} (the product is written out)")
+            b = _parse_arith(base, quantities)
+            if n == 0:
+                return _num("1")
+            e = b
+            for _ in range(abs(n) - 1):
+                e = ("mul", e, b)
+            return e if n > 0 else ("div", _num("1"), e)
     if s.startswith("(") and s.endswith(")"):
         return _parse_arith(s[1:-1], quantities)
     # UNARY SIGN. The binary split above starts at index 1, so a leading
@@ -337,7 +373,9 @@ def _parse_arith(s, quantities):
     raise ValueError(f"unknown quantity or malformed arithmetic: {s!r}")
 
 
-_KINDMAP = {"<=": ("le", False), "<": ("lt", False), "==": ("eq", False),
+POW_MAX_EXPONENT = 64
+
+_KINDMAP = {"<=": ("le", False), "<": ("lt", False), "==": ("eq", False), "!=": ("eq", False),
             ">=": ("le", True), ">": ("lt", True)}
 
 
@@ -389,14 +427,16 @@ def extract_comparisons(formula, quantities, parse=True):
     # the implication arrow contains '>', which is NOT a comparison:
     # normalize '->' to the core's unicode arrow before extraction
     # (bug found by the curator's question "if 4 > 3 then 5 > 3?")
-    atoms, out, i = {}, formula.replace("->", "→"), 0
+    # `a != b` / `a ≠ b` (2026-11-24): NOT (a == b) — on exact readings, apart from (VR's rapart). Read as the core's
+    # negation of the `==` atom, the path `~(a == b)` already took (it does not narrow, it only asks).
+    atoms, out, i = {}, formula.replace("->", "→").replace("≠", "!="), 0
     # a comparison = maximal operator-free chunk containing a _CMP sign
     # `[` `]` belong to the comparison too: `x == [3,4]` is lawful (the
     # interval is a spec-blessed value and `to_book` emits it), but the
     # old class cut the chunk at `[`, handing `_parse_arith` an empty
     # right side — the '' crash of 2026-08-27.
     pattern = re.compile(
-        r"[\w.+\-*/\s(),\[\]]+?(?:<=|>=|==|<|>)[\w.+\-*/\s(),\[\]]+")
+        r"[\w.+\-*/\s(),\[\]]+?(?:<=|>=|==|!=|<|>)[\w.+\-*/\s(),\[\]]+")
     while True:
         m = pattern.search(out)
         if not m:
@@ -432,10 +472,13 @@ def extract_comparisons(formula, quantities, parse=True):
         i += 1
         name = f"nc{i}"
         atoms[name] = (kind, e1, e2, chunk)
-        out = out[:lo] + f" {name} " + out[hi:]
+        out = out[:lo] + (f" (~{name}) " if sign == "!=" else f" {name} ") + out[hi:]
 
 
 # ----------------------------------------------------------------- judging
+import znumjoint   # comparisons that share quantities, read together (2026-12-17)
+
+
 def judge_sheet_claim(formula, quantities, marks, fixed=None):
     """Judge one mixed claim. Numeric floor supplies comparison atoms;
     the unchanged core judges the formula; the provenance axis caps the
@@ -481,7 +524,22 @@ def judge_sheet_claim(formula, quantities, marks, fixed=None):
                          "pedigree": sorted(ped), "used": sorted(used)}
         if v == "Z" and isinstance(why, str) and why.startswith("ZERO-DIVISOR: "):
             numeric[name]["no_subject"] = why[len("ZERO-DIVISOR: "):]
+        if v == "Z" and isinstance(why, str) and why.startswith("FLOOR LIMIT: "):
+            numeric[name]["floor_limit"] = why[len("FLOOR LIMIT: "):]
     core = judge(core_formula, marking)
+    # COMPARISONS THAT SHARE QUANTITIES ARE READ TOGETHER (2026-12-17, znumjoint; Logic2's Penrose triangle of 12-13:
+    # `(dA < dB) & (dB < dC) & (dC < dA)` is false for every value, each comparison alone is Z, and the claim came out
+    # OPEN "it could still turn either way"). Ways the open comparisons cannot fall for any value in the box are struck
+    # out by a checked certificate; where the core gives ONE forced disposition on every way left, that is the claim's.
+    # Nothing else moves: an atom's own verdict stays Z, and a claim the joint reading does not force is as before.
+    joint, joint_note = None, None
+    if (core["disposition"] == "OPEN" or classical_only(core["disposition"])) and not fixed:
+        joint = znumjoint.joint(natoms, quantities, marking,
+                                lambda way: judge(core_formula, dict(marking, **way))["disposition"])
+        if joint and joint["disposition"] is None:
+            joint_note, joint = joint["note"], None            # every way struck out: said, and no verdict from it
+        if joint and joint["disposition"] == core["disposition"]:
+            joint = None
     # A DIVISOR 0 IN EVERY READING (2026-11-05; ZTL 2.1 §25 on the numeric floor): the atom's value stays Z — no
     # verdict changes — but where the claim's outcome RESTS on it (pinning the atom to T or F would change the
     # disposition), no "measure" order is issued that is known to be unfillable: the claim is E, with the order named.
@@ -557,27 +615,32 @@ def judge_sheet_claim(formula, quantities, marks, fixed=None):
                              for q in numeric[n]["pedigree"]
                              if _bears(n, q)})
     disposition, polarity = core["disposition"], None
-    # the cap covers the IF STABLE verdicts too (2026-10-31): the judge gained
+    if joint:
+        # the verdict is the joint reading's; it rides the bounds its certificates used, and nothing else of the box
+        disposition = joint["disposition"]
+        bearing_credit = sorted(set(bearing_credit) | {q for q in joint["bounds_used"]
+                                                       if quantities[q].get("prov") != "earned"})
+        credit_quantities = sorted(set(credit_quantities) | set(bearing_credit))
+    # the cap covers the CLASSICALLY TRUE verdicts too (2026-10-31): the judge gained
     # them on 2026-10-29 and this line still read only the plain two, so
-    # `x <= 10 & (ok -> ok)` with x on credit came out EARNED IF STABLE while
+    # `x <= 10 & (ok -> ok)` with x on credit came out EARNED IF STABLE (now UNEARNED, CLASSICALLY TRUE) while
     # its truth rode x's unearned bounds — a forced verdict above ON CREDIT
-    if disposition in ("EARNED", "REFUTED", "EARNED IF STABLE", "REFUTED IF STABLE") \
-            and bearing_credit:
-        polarity = "toward T" if disposition.startswith("EARNED") else "toward F"
+    if side(disposition) is not None and bearing_credit:
+        polarity = "toward T" if side(disposition) == "T" else "toward F"
         disposition = "ON CREDIT"
 
     next_check = []
     # §21 discipline: once the verdict is hereditary, remaining checks buy
     # nothing — measure/verify cures are offered only while the claim is
     # still open or riding credit; document cures always accompany credit
-    # IF STABLE is settled by verification too (verifying a repeated atom
+    # CLASSICALLY TRUE is settled by verification too (verifying a repeated atom
     # removes the condition), so it earns the same measure/verify cures
     # ... but NOT when the core verdict is forced and only the provenance cap
     # holds it at ON CREDIT (2026-11-02, the materials judge: `(p == 0) |
     # (nc == 0)` with nc = 0 on credit was told "measure p" — a forced verdict
     # is hereditary, resolving p cannot move it; only documenting nc lifts the
     # cap). The test is the CORE disposition, before the cap.
-    if core["disposition"] in ("OPEN", "EARNED IF STABLE", "REFUTED IF STABLE"):
+    if (core["disposition"] == "OPEN" or classical_only(core["disposition"])) and not joint:
         for n in natoms:
             if numeric[n]["verdict"] == "Z" and n in core["unverified"]:
                 for q in _measurable(n):
@@ -612,19 +675,37 @@ def judge_sheet_claim(formula, quantities, marks, fixed=None):
                         f"contest type {q}:"
                         f"{typename(quantities[q]['discrete'])}")
 
+    if joint:
+        # a joint verdict rides the bounds its certificates used: where those are unearned, the cure is a document
+        for q in joint["bounds_used"]:
+            if quantities[q].get("prov") != "earned":
+                next_check.append(f"document {q}")
+
     # the second register, carried through to the sheet: the core reports
     # it over the extracted atoms (nc1, nc2 ...), so translate those back
     # into the comparisons a reader of the sheet actually wrote
     def _say(a):
         return natoms[a][3] if a in natoms else a
+    # A FLOOR LIMIT (zfunc.FloorLimit, 2026-11-24): the atom is a mark because the floor cannot read a value that
+    # exists; the order says that, first — measuring cannot cure it, a wider floor can
+    limits = [f"the floor cannot read {numeric[n]['comparison']}: {numeric[n]['floor_limit']}"
+              for n in natoms if numeric.get(n, {}).get("floor_limit")]
+    if limits:
+        next_check = limits + next_check
     if no_subject:
         disposition, polarity = "E", None
         next_check = ([f"repair the claim: {numeric[n]['comparison']}: {numeric[n]['no_subject']}" for n in no_subject]
                       + [c for c in next_check if not any(c.split(" ", 1)[-1] in numeric[n]["used"] for n in no_subject)])
+    if joint:
+        # the two-valued answer travels with the disposition: on every way left the claim has ONE value
+        _t = "T" if side(joint["disposition"]) == "T" else "F"
+        core = dict(core, verdict=_t, forced=_t, pending=[], joint_numeric=True)
     return {"formula": formula, "core_formula": core_formula.strip(),
             "numeric_atoms": numeric, "core": core,
             "forced": core["forced"],
             "pending": [_say(a) for a in core["pending"]],
+            **({"joint": joint} if joint else {}),
+            **({"joint_note": joint_note} if joint_note else {}),
             "disposition": disposition, "polarity": polarity,
             "credit_quantities": credit_quantities,
             "bearing_credit": bearing_credit,
@@ -803,10 +884,10 @@ if __name__ == "__main__":
     assert by["remont_estimate"]["next_check"] == ["document budget"]
     assert by["parens_xor"]["disposition"] == "EARNED"
     assert by["nested_parens"]["disposition"] == "EARNED"
-    # ---- the second register on the sheet
+    # ---- what is still undecided on the sheet
     print()
     print("-" * 72)
-    print("THE LAZY COLUMN ON A SHEET — which part is still running")
+    print("THE PENDING LIST ON A SHEET — which part is still undecided")
     for data, formula in (("a=[0,10] credit, b=5 earned:doc, ok=Z", "a <= b & ok"),
                           ("a=1 earned:doc, b=5 earned:doc, ok=Z", "a <= b | ok")):
         q, m = parse_quantities(data)
@@ -853,11 +934,11 @@ if __name__ == "__main__":
     print("   has on it, and it is enough to name a source.")
     print()
     print("-" * 72)
-    print("IF STABLE ON A SHEET (2026-10-31) — the cap and the cures reach it")
+    print("CLASSICALLY TRUE ON A SHEET (2026-10-31) — the cap and the cures reach it")
     for f, sheet, want_disp, want_pol, want_cure in [
-            ("ok -> ok", "x=[1,5] credit, ok=Z", "EARNED IF STABLE", None, "verify ok"),
+            ("ok -> ok", "x=[1,5] credit, ok=Z", "UNEARNED, CLASSICALLY TRUE", None, "verify ok"),
             ("x <= 10 & (ok -> ok)", "x=[1,5] credit, ok=Z", "ON CREDIT", "toward T", "document x"),
-            ("x <= 10 & (ok -> ok)", "x=[1,5] earned:m1, ok=Z", "EARNED IF STABLE", None, "verify ok"),
+            ("x <= 10 & (ok -> ok)", "x=[1,5] earned:m1, ok=Z", "UNEARNED, CLASSICALLY TRUE", None, "verify ok"),
             ("x >= 10 | (ok & ~ok)", "x=[1,5] credit, ok=Z", "ON CREDIT", "toward F", "document x")]:
         q, m = parse_quantities(sheet)
         r = judge_sheet_claim(f, q, m)

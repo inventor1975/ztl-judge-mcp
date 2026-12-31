@@ -28,11 +28,11 @@ check("zfl comes from this folder", Path(zfl.__file__).resolve().parent, HERE)
 
 print("\nlanguage")
 lang = tools.language()
-check("13 row columns", len(lang["row_columns"]), 13)
-check("7 document fields", [f["key"] for f in lang["document_fields"]], ["grounds", "claim", "bounds", "sets", "need", "independent", "ask"])
+check("16 row columns (uncheckable since 2026-12-09, choice since 2026-12-22)", len(lang["row_columns"]), 16)
+check("8 document fields (laws since 2026-12-09)", [f["key"] for f in lang["document_fields"]], ["grounds", "claim", "bounds", "sets", "need", "independent", "laws", "ask"])
 check("the status options", next(c for c in lang["row_columns"] if c["key"] == "status")["options"],
       ["verified", "refuted", "unverified", "defined"])
-check("the limit on names", (lang["max_names"], lang["max_repeated_names"]), (64, 10))
+check("the limit on names", (lang["max_names"], lang["max_repeated_names"], lang["exact_up_to_repeated_names_meeting_at_one_place"]), (64, None, 10))
 check("all of it in English", bool(CYR.search(json.dumps(lang, ensure_ascii=False))), False)
 
 print("\nexamples")
@@ -63,7 +63,7 @@ bad = tools.judge("{not json")
 check("broken JSON is refused as an issue, not raised", (bad["ok"], bad["issues"][0]["code"]), (False, "E_JSON"))
 check("the back-reading facts carry English keys only",
       [k for k in r["back_reading_facts"] if CYR.search(k)], [])
-check("the report names the studio commit it ran", r["studio_commit"], "28ed15c")
+check("the report names the studio commit it ran", r["studio_commit"], "030ff09")
 # degrees (2026-11-05) reach the service: both sides — no degree, no section; degrees -> the Fréchet interval + threshold
 _A = {"name": "a", "status": "verified", "ground": "m", "degree": "0.3", "means": "a"}
 _B = {"name": "b", "status": "verified", "ground": "m", "degree": "0.7", "means": "b"}
@@ -73,9 +73,17 @@ _d = tools.judge({"rows": [_A, _B], "claim": "a | b", "need": "0.6"})["report"][
 check("degrees through the service: a|b in [7/10, 1], EARNED at 0.6", (_d["interval"], _d["verdict"]),
       (["7/10", "1"], "EARNED"))
 stab = tools.judge({"claim": "p & ~p", "rows": [{"name": "p", "means": "it rains", "status": "unverified"}]})
-check("REFUTED IF STABLE carries its meaning and names what to check (29.10)",
-      (stab["answer"]["disposition"], stab["answer"]["meaning"].startswith("false in every completion"), stab["answer"]["to_check"]),
-      ("REFUTED IF STABLE", True, ["p"]))
+check("UNEARNED, CLASSICALLY FALSE carries its meaning and names what to check (29.10)",
+      (stab["answer"]["disposition"], stab["answer"]["meaning"].startswith("false in CLASSICAL logic, NOT refuted in ZTL"), stab["answer"]["to_check"]),
+      ("UNEARNED, CLASSICALLY FALSE", True, ["p"]))
+
+cho = tools.judge({"claim": "(L -> A) & L", "rows": [{"name": "A", "means": "a fact", "status": "verified", "ground": "g"},
+                                                       {"name": "L", "means": "which rules we play by", "status": "dirty", "choice": True}]})["answer"]
+check("a choice is named, with the answer under each choice, and is not sent to be checked (22.12)",
+      (cho["disposition"], cho["to_check"], cho["to_choose"], cho["settle_by_checking"], [a["disposition"] for a in cho["under_each_choice"]]),
+      ("OPEN", [], ["L"], False, ["EARNED", "REFUTED"]))
+tri = tools.judge({"claim": "(a < b) & (b < c) & (c < a)", "rows": [{"name": n, "means": "a distance", "status": "dirty", "value": "[0,10]"} for n in "abc"]})["answer"]
+check("comparisons that cannot all hold are read together (Penrose's triangle, 22.12)", tri["disposition"], "REFUTED")
 
 print("\nthe answer field (blind cloud test, 29.09)")
 L = tools.language()
@@ -115,19 +123,26 @@ check("12 atoms named once: judged whole, no split needed",
       (r["ok"], r["answer"].get("parts"), r["answer"]["disposition"], r["answer"]["to_check"]), (True, None, "OPEN", ["load"]))
 twice = {"rows": big["rows"], "claim": " & ".join([f"(c{i} & c{i})" for i in range(11)] + ["(load & load)"])}
 r = tools.judge(twice)
-check("12 REPEATED atoms in a conjunction: judged by the split, not refused",
-      (r["ok"], r["answer"]["parts"], r["answer"]["disposition"], r["answer"]["to_check"]), (True, 12, "OPEN", ["load"]))
+# 2026-11-30: the kernel's cap is on the FORM (zfl.MAX_SHARED atoms meeting at one place) — these conjuncts meet
+# nowhere, so the claim is judged whole, with no split
+check("12 REPEATED atoms in a conjunction, meeting nowhere: judged whole, not refused",
+      (r["ok"], r["answer"].get("parts"), r["answer"]["disposition"], r["answer"]["to_check"]), (True, None, "OPEN", ["load"]))
 shared = {"rows": [{"name": f"s{i}", "status": "unverified"} for i in range(12)],
           "claim": " & ".join(f"(s{i} | s{(i + 1) % 12})" for i in range(12))}
-check("a connected group over the cap is still refused", tools.judge(shared)["ok"], False)
+check("a connected ring of 12 (each name in two neighbours) meets at no more than 3 places: judged (was refused)",
+      (tools.judge(shared)["ok"], tools.judge(shared)["answer"]["disposition"]), (True, "OPEN"))
+hard = {"rows": [{"name": f"s{i}", "status": "unverified"} for i in range(11)],
+        "claim": "(" + " ^ ".join(f"s{i}" for i in range(11)) + ") <-> (" + " ^ ".join(f"s{i}" for i in reversed(range(11))) + ")"}
+check("11 repeated atoms meeting at one place (xor of 11 <-> xor of 11): admitted and decided (the judge searches, 30.11)",
+      (tools.judge(hard)["ok"], tools.judge(hard)["answer"]["disposition"]), (True, "UNEARNED, CLASSICALLY TRUE"))
 eqd = {"rows": [{"name": f"e{i}", "status": "unverified"} for i in range(12)],
        "claim": "e0 = " + " & ".join(f"e{i}" for i in range(1, 12))}
 r = tools.judge(eqd)
 check("a top-level = over 12 atoms named once: judged whole (under the cap since 29.09)",
       (r["ok"], r.get("answer", {}).get("parts")), (True, None))
 eqd2 = {"rows": eqd["rows"], "claim": "e0 = " + " & ".join(f"(e{i} & e{i})" for i in range(1, 12))}
-check("a top-level = is not split (it binds weaker than &): 11 repeated atoms refused",
-      tools.judge(eqd2)["ok"], False)
+check("a top-level = over 11 repeated atoms that meet nowhere: judged whole (the form cap, 2026-11-30)",
+      (tools.judge(eqd2)["ok"], tools.judge(eqd2)["answer"].get("parts")), (True, None))
 
 print("\nthe service file compiles (its MCP SDK is tested by test_api.py)")
 py_compile.compile(str(HERE / "server.py"), doraise=True)

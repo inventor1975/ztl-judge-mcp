@@ -19,7 +19,7 @@ import zflexamples
 import znaive          # noqa: E402  (ztlcore/ is on the path through zfl)
 import zsteps          # noqa: E402
 
-STUDIO_COMMIT = "28ed15c"
+STUDIO_COMMIT = "030ff09"
 _CYRILLIC = re.compile("[А-Яа-яЁё]")
 
 
@@ -53,8 +53,8 @@ def language() -> dict:
     (a formula over the row names, e.g. "a & (b -> c)"). ZTL has three
     values and two-valued connectives: a compound claim is always judged
     T or F; a claim that is a single name answers with that name's own
-    value, which is Z while it stays unverified or rests on something
-    unverified. Put the formula itself in the claim for a T/F verdict.
+    value, which is Z while it stays dirty or rests on something
+    dirty. Put the formula itself in the claim for a T/F verdict.
 
     Returns:
         The row columns and document fields with their meaning, allowed
@@ -63,18 +63,19 @@ def language() -> dict:
     return {"row_columns": [_field(c) for c in zfl.COLUMNS],
             "document_fields": [_field(f) for f in zfl.DOC_FIELDS],
             "max_names": zfl.MAX_DISTINCT_ATOMS,
-            "max_repeated_names": zfl.MAX_ATOMS,
-            "answer": "A compound claim: T or F. A claim that is a single name: that name's own value, Z while it is unverified or rests on something unverified.",
+            "max_repeated_names": None,                     # no cap since 2026-11-30 (null kept for old clients)
+            "exact_up_to_repeated_names_meeting_at_one_place": zfl.MAX_SHARED,
+            "answer": "A compound claim: T or F. A claim that is a single name: that name's own value, Z while it is dirty or rests on something dirty.",
             # BLIND TEST 29.09: a stranger's AI read "F" as "false" and could not
             # tell what what_to_check meant; `ask` promised a narrowing the API
             # never does. Said here, where the stranger reads.
-            "reading": "Read the verdict WITH its disposition: T EARNED = established; F REFUTED = false; F OPEN or Z OPEN = NOT ESTABLISHED, it could still turn either way (do not report it as false) — `why` and `unverified` say what to check; ON CREDIT = holds only on an unverified ground. A compound claim gets T or F; a claim that is a single name gets that name's own value, Z while unverified.",
-            "what_to_check": "Minimal sets of unverified names to check, per goal: EARNED (make it established), REFUTED (make it false), SETTLED (decide it either way). 'guaranteed': once the set is checked the goal is reached whatever the checks show; 'possible': checking the set can reach the goal, depending on what they show; 'already': the goal holds now. An empty family is explained by *_none: true = no such set exists, null = the search stopped early (not searched to the end).",
+            "reading": "Read the verdict WITH its disposition: T EARNED = established; F REFUTED = false; F OPEN or Z OPEN = NOT ESTABLISHED, it could still turn either way (do not report it as false) — `why` and `unverified` (the dirty names) say what to check; UNEARNED, CLASSICALLY TRUE / UNEARNED, CLASSICALLY FALSE = true / false in CLASSICAL logic only, NOT earned / NOT refuted in ZTL; ON CREDIT = holds only on a dirty ground. A compound claim gets T or F; a claim that is a single name gets that name's own value, Z while dirty.",
+            "what_to_check": "Minimal sets of dirty names to check, per goal: EARNED (make it established), REFUTED (make it false), SETTLED (decide it either way). 'guaranteed': once the set is checked the goal is reached whatever the checks show; 'possible': checking the set can reach the goal, depending on what they show; 'already': the goal holds now. An empty family is explained by *_none: true = no such set exists, null = the search stopped early (not searched to the end).",
             "ask_note": "The API always returns the full report; `ask` does not narrow it here.",
             # BLIND TEST, CLOUD, 20 QUESTIONS (29.09): a fresh model guessed `|`,
             # read `?` as "unknown" and got a confident wrong yes, could not tell
             # refuted from unverified, and did not know the limit counts atoms.
-            "answer_field": "Every judge result carries `answer`: verdict, disposition, what it means in words, what to check (the unverified INPUTS, not defined rows), and whether checking can settle it at all. Read `answer` first.",
+            "answer_field": "Every judge result carries `answer`: verdict, disposition, what it means in words, what to check (the dirty INPUTS, not defined rows), and whether checking can settle it at all. Read `answer` first.",
             "operators": {"~": "not", "&": "and", "|": "or", "^": "exactly one of",
                           "->": "if ... then (material: false only when the left holds and the right fails; 'A only if B' is A -> B, 'A if B' is B -> A)",
                           "= or <->": "same truth value (between rows)", "Tr(x)": "the value of row x, used inside a defined row's ground",
@@ -91,9 +92,9 @@ def language() -> dict:
                                   "rows with ranges; the value is a kernel-checked enclosure valid for EVERY value of "
                                   "the rows it reads; no certificate found = OPEN, never a guess. To get a number, "
                                   "give a row value ? and claim  E == integral(...): the judge solves E's range."},
-            "status_guide": "verified: a document shows it TRUE (name the document in ground). refuted: a document shows it FALSE, including a thing known NOT done or known absent (the log shows the test was not run; the scan shows no third signature). unverified: nobody has checked. defined: a formula over other rows; read row x as Tr(x).",
+            "status_guide": "verified: a document shows it TRUE (name the document in ground). refuted: a document shows it FALSE, including a thing known NOT done or known absent (the log shows the test was not run; the scan shows no third signature). unverified (`dirty` is accepted and means the same): not yours to vouch for - nobody has checked it, or its owner may change it between two reads; every mention is read on its own until a check cleans it. defined: a formula over other rows; read row x as Tr(x).",
             "values": "value is a number or an interval [lo,hi] (inf allowed: [0,inf]). `?` does NOT mean 'unknown fact': it marks the quantity the question ASKS FOR, and the judge SOLVES for it (reports the range that makes the claim true). For a quantity that exists but is not known yet, give the range it can lie in, e.g. [0,inf]; the verdict then stays open until it is measured.",
-            "limits": f"At most {zfl.MAX_ATOMS} plain atoms that occur MORE THAN ONCE (counted over the claim and the grounds of defined rows; each Tr(x) read counts), at most {zfl.MAX_DISTINCT_ATOMS} plain atoms in all, and {zfl.MAX_COMPARISONS} comparisons. An atom named once costs almost nothing; only repeated atoms make the exact guarantee branch. A claim that is a conjunction (a & b & ...) is split by this API into independent groups automatically, so the limit applies per group of conjuncts that share names. Rows themselves are not limited.",
+            "limits": f"At most {zfl.MAX_DISTINCT_ATOMS} plain atoms in all and {zfl.MAX_COMPARISONS} comparisons. Atoms that occur MORE THAN ONCE are not capped: where at most {zfl.MAX_SHARED} of them meet at one place of the formula the judge reads (two branches both name them), the exact guarantee is computed; past that the judge searches for checked evidence and answers UNSEARCHED where it finds none in time (xor of 30 <-> xor of 30). An atom named once costs almost nothing; only repeated atoms make the exact guarantee branch. A claim that is a conjunction (a & b & ...) is split by this API into independent groups automatically, so the limit applies per group of conjuncts that share names. Rows themselves are not limited.",
             "claims_note": "Without a claim only the passport of self-reference is computed. For a verdict, put a formula in claim (for a paradox, e.g. the name of the paradoxical row).",
             "studio_commit": STUDIO_COMMIT}
 
@@ -147,7 +148,7 @@ def judge(document: str) -> dict:
     Returns:
         The report: the verdict with its disposition and grade, the
         receipt, which instruments applied, the issues found in the table,
-        and what the core read from it. Read the verdict WITH its disposition: T EARNED = established; F REFUTED = false; F OPEN or Z OPEN = NOT ESTABLISHED, it could still turn either way (do not report it as false) — `why` and `unverified` say what to check; ON CREDIT = holds only on an unverified ground. A compound claim gets T or F; a claim that is a single name gets that name's own value, Z while unverified.
+        and what the core read from it. Read the verdict WITH its disposition: T EARNED = established; F REFUTED = false; F OPEN or Z OPEN = NOT ESTABLISHED, it could still turn either way (do not report it as false) — `why` and `unverified` (the dirty names) say what to check; UNEARNED, CLASSICALLY TRUE / UNEARNED, CLASSICALLY FALSE = true / false in CLASSICAL logic only, NOT earned / NOT refuted in ZTL; ON CREDIT = holds only on a dirty ground. A compound claim gets T or F; a claim that is a single name gets that name's own value, Z while dirty.
     """
     try:
         doc = json.loads(document) if isinstance(document, str) else document
@@ -182,13 +183,13 @@ _MEANING = {
     "EARNED": "established",
     "REFUTED": "false",
     "OPEN": "NOT established: it could still turn either way; do not report it as false",
-    "ON CREDIT": "holds only on an unverified ground",
+    "ON CREDIT": "holds only on a dirty ground",
     # 2026-10-29: the judge's two new dispositions. Without these the answer said "no verdict: see issues"
     # beside a disposition the judge had given (measured on the live API, p & ~p).
-    "EARNED IF STABLE": ("true in every completion: established if each name in `to_check` reads the same at every occurrence (no "
+    "UNEARNED, CLASSICALLY TRUE": ("true in CLASSICAL logic, NOT earned in ZTL: established only if each name in `to_check` reads the same at every occurrence (no "
                          "change between check and use; the same meaning in premise and conclusion); read each "
                          "occurrence on its own and it is NOT established — check them to settle it"),
-    "REFUTED IF STABLE": ("false in every completion: refuted if each name in `to_check` reads the same at every occurrence; read each "
+    "UNEARNED, CLASSICALLY FALSE": ("false in CLASSICAL logic, NOT refuted in ZTL: refuted only if each name in `to_check` reads the same at every occurrence; read each "
                           "occurrence on its own and it is NOT refuted — check them to settle it"),
     "E": "cannot be judged: the document has no admissible reading (see issues)",
 }
@@ -262,6 +263,14 @@ def _answer(doc, result):
            "meaning": meaning, "to_check": to_check, "settle_by_checking": settle, "source": src}
     if irrelevant:
         out["unverified_but_irrelevant"] = irrelevant
+    if j.get("choice"):
+        # "chosen, not checked" (2026-12-22): these rows are for the reader to CHOOSE, and the answer under each choice
+        # is the judge's own; without this line an open answer came back with nothing to check and no reason why.
+        out["to_choose"] = j["choice"]["rows"]
+        if "answers" in j["choice"]:
+            out["under_each_choice"] = j["choice"]["answers"]
+        if not to_check:
+            out["settle_by_checking"] = False
     if why_not:
         out["why_not"] = why_not
     if comparisons:
@@ -355,19 +364,19 @@ def _combine(parts):
         d = "E"
     elif "REFUTED" in disp:
         d = "REFUTED"
-    elif "REFUTED IF STABLE" in disp:          # 2026-10-29: the parts share no name, so the condition carries over
-        d = "REFUTED IF STABLE"
+    elif "UNEARNED, CLASSICALLY FALSE" in disp:          # 2026-10-29: the parts share no name, so the condition carries over
+        d = "UNEARNED, CLASSICALLY FALSE"
     elif all(x == "EARNED" for x in disp):
         d = "EARNED"
-    elif all(x in ("EARNED", "EARNED IF STABLE") for x in disp):
-        d = "EARNED IF STABLE"
+    elif all(x in ("EARNED", "UNEARNED, CLASSICALLY TRUE") for x in disp):
+        d = "UNEARNED, CLASSICALLY TRUE"
     elif all(p.get("verdict") == "T" for p in parts):
-        # 2026-10-29 (evening, IF STABLE by completions): an EARNED IF STABLE part may carry the verdict F (p -> p),
+        # 2026-10-29 (evening, by completions): an UNEARNED, CLASSICALLY TRUE part may carry the verdict F (p -> p),
         # so ON CREDIT is "the conjunction's verdict is T", not "every part is in the T-ish dispositions"
         d = "ON CREDIT"
     else:
         d = "OPEN"
-    if d in ("REFUTED", "REFUTED IF STABLE"):
+    if d in ("REFUTED", "UNEARNED, CLASSICALLY FALSE"):
         pool, pick = [p.get("grade") for p in parts if p.get("disposition") == d], min
     else:
         pool, pick = [p.get("grade") for p in parts], max
@@ -410,8 +419,8 @@ def check_steps(request) -> dict:
             "domain_verified": true} — each equation the next step; one unknown; + - * / ^ (whole powers).
 
     Returns:
-        verdict of the chain (its weakest step) and every step: EARNED (same solutions), ON CREDIT (same, on an
-        unverified domain), REFUTED (a solution lost or gained — the witness and the cause), E (divides by an
+        verdict of the chain (its weakest step) and every step: EARNED (same solutions), ON CREDIT (same, on a
+        dirty domain), REFUTED (a solution lost or gained — the witness and the cause), E (divides by an
         expression that is 0 for every value: nothing to check).
     """
     try:

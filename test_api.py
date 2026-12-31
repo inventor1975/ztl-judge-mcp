@@ -80,11 +80,11 @@ LIAR = {"claim": "L", "rows": [{"name": "L", "means": "this sentence is false",
 
 print("REST, for the page")
 code, _, body = call("GET", "/health", ip="10.0.0.1")
-check("GET /health", (code, body["ok"], body["studio_commit"]), (200, True, "28ed15c"))
+check("GET /health", (code, body["ok"], body["studio_commit"]), (200, True, "030ff09"))
 code, headers, _ = call("GET", "/mcp", ip="10.0.0.4")
 check("GET /mcp answers 405 at once (stateless, no SSE stream)", (code, headers.get("allow") or headers.get("Allow")), (405, "POST, OPTIONS"))
 code, _, body = call("GET", "/language", ip="10.0.0.1")
-check("GET /language: 13 columns", (code, len(body["row_columns"])), (200, 13))
+check("GET /language: 16 columns", (code, len(body["row_columns"])), (200, 16))
 code, _, body = call("GET", "/examples", ip="10.0.0.1")
 check("GET /examples: all 56, in English", (code, len(body["examples"])), (200, 56))
 code, _, body = call("POST", "/judge", LIAR, ip="10.0.0.1")
@@ -133,9 +133,9 @@ code, _, body = call("POST", "/steps", {"equations": ["1^100000000 = 1", "x = 1"
 check("POST /steps: a power above the limit is refused at once, by form", (code, body["ok"], bool(body["refused"])),
       (200, False, True))
 code, _, body = call("POST", "/naive", tools.checker_examples()["naive"]["a web of trust (keys that sign each other)"], ip="10.0.5.1")
-check("POST /naive: the web of trust — 'every key trusted or not' EARNED IF STABLE",
+check("POST /naive: the web of trust — 'every key trusted or not' UNEARNED, CLASSICALLY TRUE",
       (code, body["claims"][1]["disposition"], body["claims"][1]["residue"]),
-      (200, "EARNED IF STABLE", ["mallory1", "mallory2"]))
+      (200, "UNEARNED, CLASSICALLY TRUE", ["mallory1", "mallory2"]))
 code, _, body = call("POST", "/naive", {"sets": {"A": {"abs": ["in", "x", "ghost"]}}}, ip="10.0.5.1")
 check("POST /naive: an unknown name is refused (no subject)", (code, body["ok"]), (200, False))
 code, _, body = call("GET", "/checker-examples", ip="10.0.5.1")
@@ -169,7 +169,7 @@ structured = getattr(r, "structured_content", None) or getattr(r, "structuredCon
 check("judge over MCP: the liar is UNREDEEMABLE", structured["report"]["receipt"]["verdict"]["credit"], "UNREDEEMABLE")
 check("MCP answers what REST answers", structured["report"], tools.judge(LIAR)["report"])
 lang_s = getattr(lang, "structured_content", None) or getattr(lang, "structuredContent", None)
-check("language over MCP", len(lang_s["row_columns"]), 13)
+check("language over MCP", len(lang_s["row_columns"]), 16)
 
 print("\nthe service-wide cap, across different addresses")
 
