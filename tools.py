@@ -19,7 +19,7 @@ import zflexamples
 import znaive          # noqa: E402  (ztlcore/ is on the path through zfl)
 import zsteps          # noqa: E402
 
-STUDIO_COMMIT = "030ff09"
+STUDIO_COMMIT = "ba13c54"
 _CYRILLIC = re.compile("[А-Яа-яЁё]")
 
 
@@ -71,6 +71,7 @@ def language() -> dict:
             # never does. Said here, where the stranger reads.
             "reading": "Read the verdict WITH its disposition: T EARNED = established; F REFUTED = false; F OPEN or Z OPEN = NOT ESTABLISHED, it could still turn either way (do not report it as false) — `why` and `unverified` (the dirty names) say what to check; UNEARNED, CLASSICALLY TRUE / UNEARNED, CLASSICALLY FALSE = true / false in CLASSICAL logic only, NOT earned / NOT refuted in ZTL; ON CREDIT = holds only on a dirty ground. A compound claim gets T or F; a claim that is a single name gets that name's own value, Z while dirty.",
             "what_to_check": "Minimal sets of dirty names to check, per goal: EARNED (make it established), REFUTED (make it false), SETTLED (decide it either way). 'guaranteed': once the set is checked the goal is reached whatever the checks show; 'possible': checking the set can reach the goal, depending on what they show; 'already': the goal holds now. An empty family is explained by *_none: true = no such set exists, null = the search stopped early (not searched to the end).",
+            "known_result": "When the RESULT of the claim is already known from outside (the alarm went off; the door was open) and the question is what the inputs were, add the document field `observed`: world:T or world:F for a fact seen, judge:T or judge:F for a verdict of ZTL over marks you do not see. The report's `inputs_from_result` then gives for each dirty input the values it could have had: one (pinned), fewer than all (narrowed), or all (open). Never put there the answer of this same document: it says nothing about its own inputs. What is found so is NOT a check: it stands on the result and the clean rows being right, and must not be written back as verified. CHANGED BETWEEN READS = no single value fits, some input was read with two; IMPOSSIBLE = the result or a clean row is wrong. `still_to_check` (for a fact seen) is the cheapest order of checks after which every dirty input is known: follow `worst_case.plan`; what it calls `computed` needs no check, `never_asked` is never needed, and `left_unknown` is what no check can settle. Costs come from `check_cost`, 1 where none is given.",
             "ask_note": "The API always returns the full report; `ask` does not narrow it here.",
             # BLIND TEST, CLOUD, 20 QUESTIONS (29.09): a fresh model guessed `|`,
             # read `?` as "unknown" and got a confident wrong yes, could not tell
@@ -92,7 +93,7 @@ def language() -> dict:
                                   "rows with ranges; the value is a kernel-checked enclosure valid for EVERY value of "
                                   "the rows it reads; no certificate found = OPEN, never a guess. To get a number, "
                                   "give a row value ? and claim  E == integral(...): the judge solves E's range."},
-            "status_guide": "verified: a document shows it TRUE (name the document in ground). refuted: a document shows it FALSE, including a thing known NOT done or known absent (the log shows the test was not run; the scan shows no third signature). unverified (`dirty` is accepted and means the same): not yours to vouch for - nobody has checked it, or its owner may change it between two reads; every mention is read on its own until a check cleans it. defined: a formula over other rows; read row x as Tr(x).",
+            "status_guide": "verified: a document shows it TRUE (name the document in ground). refuted: a document shows it FALSE, including a thing known NOT done or known absent (the log shows the test was not run; the scan shows no third signature). unverified (`dirty` is accepted and means the same): not yours to vouch for - nobody has checked it, or its owner may change it between two reads; every mention is read on its own until a check cleans it; if it is somebody's DECISION still to be made (the supplier delivers on Friday) and not a fact anybody could check, put the name of who decides into `whose`: the answer then says what each deed would settle. defined: a formula over other rows; read row x as Tr(x).",
             "values": "value is a number or an interval [lo,hi] (inf allowed: [0,inf]). `?` does NOT mean 'unknown fact': it marks the quantity the question ASKS FOR, and the judge SOLVES for it (reports the range that makes the claim true). For a quantity that exists but is not known yet, give the range it can lie in, e.g. [0,inf]; the verdict then stays open until it is measured.",
             "limits": f"At most {zfl.MAX_DISTINCT_ATOMS} plain atoms in all and {zfl.MAX_COMPARISONS} comparisons. Atoms that occur MORE THAN ONCE are not capped: where at most {zfl.MAX_SHARED} of them meet at one place of the formula the judge reads (two branches both name them), the exact guarantee is computed; past that the judge searches for checked evidence and answers UNSEARCHED where it finds none in time (xor of 30 <-> xor of 30). An atom named once costs almost nothing; only repeated atoms make the exact guarantee branch. A claim that is a conjunction (a & b & ...) is split by this API into independent groups automatically, so the limit applies per group of conjuncts that share names. Rows themselves are not limited.",
             "claims_note": "Without a claim only the passport of self-reference is computed. For a verdict, put a formula in claim (for a paradox, e.g. the name of the paradoxical row).",
@@ -233,14 +234,19 @@ def _answer(doc, result):
         elif r.get("status") == "unverified":
             add(n)
 
-    for n in j.get("unverified") or []:
-        inputs(n, set())
     kinds = {k: (v or {}).get("kind") for k, v in (rep.get("passport_rows") or {}).items()}
+    for n in j.get("unverified") or []:
+        inputs(n, {k for k, x in kinds.items() if x == "PARADOX"})          # what stands above a paradox is not checked for it
     settle, why_not = True, None
-    if "PARADOX" in kinds.values():
+    # OF THE CLAIM, not of the table (2027-01-01): a paradox beside it does not take its value from a claim that has one or can get one
+    has_claim = bool((doc.get("claim") or "").strip())
+    lost = j.get("credit") == "UNREDEEMABLE" if has_claim else True
+    chosen = not has_claim or (j.get("disposition") == "OPEN" and not to_check
+                               and any(kinds.get(n) == "UNDERDETERMINED" for n in j.get("unverified") or []))
+    if lost and "PARADOX" in kinds.values():
         settle, why_not = False, ("a paradox: no consistent truth value; the refusal is permanent and "
                                   "no check can settle it (only redefining the sentence can)")
-    elif "UNDERDETERMINED" in kinds.values():
+    elif chosen and "UNDERDETERMINED" in kinds.values():
         settle, why_not = False, ("underdetermined: both truth values are consistent; no check settles it, "
                                   "only a stipulation (a choice you declare) can")
     d = j.get("disposition")
@@ -271,8 +277,30 @@ def _answer(doc, result):
             out["under_each_choice"] = j["choice"]["answers"]
         if not to_check:
             out["settle_by_checking"] = False
+    if j.get("will"):
+        # SOMEBODY'S DECISION (2027-01-01): not a fact, so nobody is sent to check it; who decides, what each deed would settle, and where a
+        # promise to answer the same every time is enough. All of it is the judge's own (ztljudge._with_will); no verdict moves.
+        w = j["will"]
+        out["decided_by"] = w["owners"]
+        if w.get("powerless"):
+            out["whatever_is_decided"] = "the verdict stands"
+        if w.get("deeds"):
+            out["if_decided"] = w["deeds"]
+        if w.get("promise"):
+            out["a_promise_is_enough"] = w["promise"]
+            if not to_check:          # the general sentence speaks of `to_check`, and here nobody is there to be sent
+                out["meaning"] = (("true in CLASSICAL logic, NOT earned in ZTL" if d.endswith("TRUE") else "false in CLASSICAL logic, NOT refuted in ZTL")
+                                  + " yet: it is enough that each name in `a_promise_is_enough` is answered the same every time, whatever the answer")
+        if not to_check:
+            out["settle_by_checking"] = False
     if why_not:
         out["why_not"] = why_not
+    back = rep.get("inputs_from_result")
+    if back:                                          # the result was known: what the inputs must have been, in words (2027-01-01)
+        out["inputs_from_known_result"] = back.get("read_as") or ("not computed: " + str(back.get("refused")))
+        still = (back.get("still_to_check") or {}).get("worst_case")
+        if still and still.get("plan", {}).get("check"):
+            out["check_first"] = still["plan"]["check"]           # then go on by its answer: report.inputs_from_result.still_to_check
     if comparisons:
         out["comparisons"] = comparisons
     if result.get("split"):

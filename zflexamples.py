@@ -317,6 +317,23 @@ EXAMPLES = [
      "uk": "та сама людина? (корекурсія)", "he": "אותו אדם? (קורקורסיה)", "de": "dieselbe Person? (Korekursion)", "fr": "la même personne ? (corécursion)", "es": "¿la misma persona? (corecursión)",
      "doc": {
          "rows": [{"name": "obs", "means": "every observation so far matches", "status": "verified", "ground": "the-story"}, {"name": "S", "means": "сказанное Смитом истинно", "status": "defined", "ground": "(Tr(obs) &  Tr(S))"}]}},
+    # LOOKING BACK (2027-01-01, zdetective): the result is known, the question is what was there
+    {"kind": "everyday",
+     "ask_en": "The alarm went off. It goes off if the door is opened or the window is broken. The door log shows the door stayed shut. What happened?",
+     "ask_ru": "Сработала сигнализация. Она срабатывает, если открыли дверь или разбили окно. По журналу дверь не открывали. Что произошло?",
+     "ask_uk": "Спрацювала сигналізація. Вона спрацьовує, якщо відчинили двері або розбили вікно. За журналом дверей не відчиняли. Що сталося?",
+     "ask_he": "האזעקה פעלה. היא פועלת אם הדלת נפתחה או החלון נשבר. לפי היומן הדלת לא נפתחה. מה קרה?",
+     "ask_de": "Der Alarm ging los. Er geht los, wenn die Tür geöffnet oder das Fenster eingeschlagen wird. Laut Protokoll blieb die Tür zu. Was ist passiert?",
+     "ask_fr": "L'alarme s'est déclenchée. Elle se déclenche si la porte est ouverte ou la fenêtre brisée. Selon le journal, la porte est restée fermée. Que s'est-il passé ?",
+     "ask_es": "Sonó la alarma. Suena si se abre la puerta o se rompe la ventana. Según el registro, la puerta no se abrió. ¿Qué pasó?",
+     "en": "the alarm: the result is known, what happened?", "ru": "сигнализация: результат известен, что произошло?",
+     "uk": "сигналізація: результат відомий, що сталося?", "he": "האזעקה: התוצאה ידועה, מה קרה?",
+     "de": "der Alarm: das Ergebnis ist bekannt, was ist passiert?", "fr": "l'alarme : le résultat est connu, que s'est-il passé ?",
+     "es": "la alarma: el resultado es conocido, ¿qué pasó?",
+     "doc": {
+         "rows": [{"name": "door", "means": "the door was opened", "status": "refuted", "ground": "door-log"},
+                  {"name": "window", "means": "the window was broken", "status": "unverified"}],
+         "claim": "door | window", "observed": "world:T"}},
     {"kind": "everyday", "paper": "Sensor",
      "ask_en": "An unverified sensor reports overheating; if overheating, the shutdown fires. Will it fire? (Also try the one-line human syntax: assert overheat impl shutdown)",
      "ask_ru": "Датчик показывает перегрев — должно ли сработать отключение?",
@@ -677,6 +694,34 @@ EXAMPLES = [
          {"name": "delivered", "means": "the goods arrived",
           "status": "unverified"}],
          "claim": "signed & delivered"}},
+    # ------------------------------------ somebody's decision (whose, 2027-01-01)
+    {"kind": "everyday",
+     "ask_en": "It is paid. The supplier says he will deliver on Friday. Can I count on the deal?",
+     "ask_ru": "Оплачено. Поставщик говорит, что привезёт в пятницу. Можно ли рассчитывать на сделку?",
+     "ask_uk": "Сплачено. Постачальник каже, що привезе в п'ятницю. Чи можна розраховувати на угоду?",
+     "ask_he": "שולם. הספק אומר שיספק ביום שישי. אפשר לסמוך על העסקה?",
+     "ask_de": "Es ist bezahlt. Der Lieferant sagt, er liefert am Freitag. Kann ich auf das Geschäft zählen?",
+     "ask_fr": "C'est payé. Le fournisseur dit qu'il livrera vendredi. Puis-je compter sur l'affaire ?",
+     "ask_es": "Está pagado. El proveedor dice que entregará el viernes. ¿Puedo contar con el trato?",
+     "en": "a decision that is not mine", "ru": "решение, которое не моё", "uk": "рішення, яке не моє", "he": "החלטה שאינה שלי",
+     "de": "eine Entscheidung, die nicht meine ist", "fr": "une décision qui n'est pas la mienne", "es": "una decisión que no es mía",
+     "doc": {"rows": [
+         {"name": "paid", "means": "the invoice is paid", "status": "verified", "ground": "inv-17"},
+         {"name": "delivers", "means": "the supplier delivers on Friday", "status": "unverified", "whose": "the supplier"}],
+         "claim": "paid & delivers"}},
+    {"kind": "everyday",
+     "ask_en": "The crocodile will give the child back exactly if the mother says rightly what he will do. She says: you will not. What can he do?",
+     "ask_ru": "Крокодил вернёт ребёнка, если мать верно скажет, что он сделает. Она говорит: не вернёшь. Что он может?",
+     "ask_uk": "Крокодил поверне дитину, якщо мати правильно скаже, що він зробить. Вона каже: не повернеш. Що він може?",
+     "ask_he": "התנין יחזיר את הילד אם האם תאמר נכון מה יעשה. היא אומרת: לא תחזיר. מה הוא יכול לעשות?",
+     "ask_de": "Das Krokodil gibt das Kind genau dann zurück, wenn die Mutter richtig sagt, was es tun wird. Sie sagt: du gibst es nicht zurück. Was kann es tun?",
+     "ask_fr": "Le crocodile rendra l'enfant si la mère dit juste ce qu'il fera. Elle dit : tu ne le rendras pas. Que peut-il faire ?",
+     "ask_es": "El cocodrilo devolverá al niño si la madre dice con acierto lo que hará. Ella dice: no lo devolverás. ¿Qué puede hacer?",
+     "en": "the crocodile's word", "ru": "слово крокодила", "uk": "слово крокодила", "he": "המילה של התנין",
+     "de": "das Wort des Krokodils", "fr": "la parole du crocodile", "es": "la palabra del cocodrilo",
+     "doc": {"rows": [
+         {"name": "gives", "means": "the crocodile gives the child back", "status": "unverified", "whose": "the crocodile"}],
+         "claim": "gives <-> ~gives"}},
     # ------------------------------------ the world's clock (expires_on)
     # The column exists and the floor computes, but nothing in the
     # catalogue reached them — a capability nobody can stumble upon is a

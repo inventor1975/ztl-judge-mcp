@@ -465,6 +465,30 @@ COLUMNS = [
                                              "кожного вибору"),
         "he": ("נבחר, לא נבדק", "זו בחירה (אילו כללים, איזו משמעות), לא עובדה: הדוח נותן את התשובה לכל בחירה"),
     },
+    {
+        # SOMEBODY'S WILL (2027-01-01, the curator: "W ... belongs not in the tables but in the judge"). `choice` is a stipulation the reader makes
+        # once, like the rules of a game. This is the decision of somebody else, not yet made and free to change: "the supplier delivers on
+        # Friday". Nothing is there to be checked, and an answer given today does not bind tomorrow. The row stays dirty and NO VERDICT MOVES
+        # (lean/ZWill.lean, `mark_moves_nothing`); the report names the owner, says what each deed would settle, and where a promise to answer the
+        # same every time is enough (`a_promise_settles`). The owner is required, because the cell IS the owner's name.
+        "key": "whose", "type": "text", "required": False, "advanced": True,
+        "en": ("whose decision",
+               "the name of whoever decides this, if it is a decision still to be made and not a fact to check (the supplier delivers, the "
+               "guest comes): the report says what each deed would settle and whether a promise is enough; only on a dirty statement"),
+        "ru": ("чьё решение",
+               "имя того, кто это решает, если это ещё не принятое решение, а не факт (поставщик привезёт, гость придёт): отчёт скажет, что "
+               "решит каждый поступок и хватит ли обещания; только для грязного утверждения"),
+        "de": ("wessen Entscheidung", "der Name dessen, der dies entscheidet, wenn es eine noch offene Entscheidung ist und keine Tatsache: der "
+                                      "Bericht sagt, was jede Tat klärt und ob ein Versprechen genügt"),
+        "fr": ("décision de qui", "le nom de celui qui en décide, si c'est une décision encore à prendre et non un fait : le rapport dit ce que "
+                                  "chaque acte réglerait et si une promesse suffit"),
+        "es": ("decisión de quién", "el nombre de quien lo decide, si es una decisión aún por tomar y no un hecho: el informe dice qué resolvería "
+                                    "cada acto y si basta una promesa"),
+        "uk": ("чиє рішення", "ім'я того, хто це вирішує, якщо це ще не прийняте рішення, а не факт: звіт скаже, що вирішить кожен вчинок і чи "
+                              "досить обіцянки"),
+        "he": ("החלטה של מי", "שם מי שמחליט על כך, אם זו החלטה שטרם התקבלה ולא עובדה: הדוח אומר מה יכריע כל מעשה ואם די בהבטחה"),
+        "eg": ["the supplier", "Ivan"],
+    },
 ]
 
 DOC_FIELDS = [
@@ -547,6 +571,25 @@ DOC_FIELDS = [
                "утверждении можно писать bob_in_Trusted или in(bob, Trusted). Утверждения обо всём универсуме "
                "(all, ex): {\"sets\": {...}, \"claims\": [...]} — их судит раздел отчёта «множества»"),
         "eg": ['{"a": {"list": []}, "R": {"abs": ["not", ["in", "x", "x"]]}}'],
+    },
+    {
+        # LOOKING BACK (2027-01-01, zdetective.py): the claim's result is known from outside - what were its dirty inputs?
+        # ONE field with two parts, so that the source can not be left out: a fact and a verdict leave different traces.
+        "key": "observed", "type": "text", "required": False, "advanced": True,
+        "en": ("the claim's result, already known",
+               "where the result comes from and what it was: 'world:T' / 'world:F' - a fact seen in the world; "
+               "'judge:T' / 'judge:F' - a verdict of ZTL over marks you do not see (its F says only 'not vouched', so "
+               "an input behind it may have been F or Z). The report then says what each dirty input must have been, in "
+               "the section inputs_from_result. Never write here the answer this same table gives: it says nothing about "
+               "its own inputs. No row's status moves, and a value found this way is not a check: do not mark it "
+               "verified"),
+        "ru": ("результат утверждения уже известен",
+               "откуда результат и какой он: «world:T» / «world:F» - факт, увиденный в мире; «judge:T» / «judge:F» - "
+               "вердикт ZTL по пометкам, которых мы не видим (его F значит только «не ручаюсь», поэтому вход за ним мог "
+               "быть F или Z). Отчёт скажет, чем должен был быть каждый грязный вход, в разделе inputs_from_result. Не "
+               "пишите сюда ответ этой же таблицы: о своих входах он ничего не говорит. Статусы строк не меняются, "
+               "и найденное так значение - не проверка: не помечайте его проверенным"),
+        "eg": ["world:T", "judge:F"],
     },
     {
         # ZTL degrees: the threshold a claim's degree must clear (zdegree.py)
@@ -674,6 +717,8 @@ import zbook                                                     # noqa: E402
 import zbackward                                                 # noqa: E402
 import zplan                                                     # noqa: E402 (the plan of checks by cost, 2026-11-27)
 import zbackward_tree                                            # noqa: E402
+import zdetective_plan                                           # noqa: E402 (what need not be checked: it can be computed)
+import zdetective                                                    # noqa: E402 (the result is known, what were the inputs)
 import zcertify                                                  # noqa: E402,F401 (zflcert's kernel)
 
 NAME_RE = re.compile(r"^[A-Za-zА-Яа-яЁё_][\w А-Яа-яЁё-]*$")
@@ -823,7 +868,7 @@ def expand_sets(field, own_rows, claim):
 # meant for another reader - the QZ judge's `functional` - passed without a word, as its `observable` did on rows
 # until W_QZ_FIELD. A second patch of one rule means the rule had the wrong form: not "warn of this field and that",
 # but "say every field that is not read" (W_UNREAD_FIELD). The verdict never depended on such a field and does not now.
-TOP_FIELDS = ("rows", "claim", "grounds", "ask", "need", "independent", "laws", "sets", "bounds")
+TOP_FIELDS = ("rows", "claim", "grounds", "ask", "need", "independent", "laws", "sets", "bounds", "observed")
 _TOP_CARRIED = ("sets_refused", "_unread", "_type_errors")   # written by coerce itself; coerce runs more than once
 # THE CELLS THAT ARE READ AS TEXT: every column of a row that is not a yes/no flag. A truth value there is a wrong
 # TYPE (see coerce): `true` cannot be turned into text without inventing the text.
@@ -901,6 +946,8 @@ def coerce(doc):
                            if isinstance(x, dict) else x for x in lw]
         elif lw not in (None, "", []):
             out["laws"] = lw                               # unreadable: E_LAW, not a silent "no laws"
+    if doc.get("observed") not in (None, "", False):
+        out["observed"] = str(doc.get("observed")).strip()     # the known result, read by validate (E_OBSERVED) and run
     cert = doc.get("bounds")
     if isinstance(cert, dict):
         out["bounds"] = [cert]
@@ -974,6 +1021,15 @@ MAX_CERTIFICATES = 2    # bounds by certificate per document; MEASURED 2026-10-0
 MAX_ATOMS = 10          # REPEATED plain atoms (named twice or more); см. validate()
 MAX_DISTINCT_ATOMS = 64         # all plain atoms; read-once ones cost ~nothing (2026-09-29)
 MAX_COMPARISONS = 16            # distinct comparisons; measured in validate() 2026-09-27
+# A LOCAL RUN MAY ASK FOR MORE (2026-12-24, the curator: «Да» to 64 "locally, without the server"). The number above is
+# the PUBLIC door's and stays: MEASURED the same day, worst of eight shapes (xor chains, mixed connectives, every
+# comparison twice), one core - 16 comparisons 2.7 s, 32 comparisons 13-18 s, 64 comparisons 8-14 s for the shapes that
+# still fit the 2000-character cap. A machine that is not a public service sets ZFL_MAX_COMPARISONS in its environment;
+# nothing else changes, and a value that is not a number above 16 is ignored.
+try:
+    MAX_COMPARISONS = max(MAX_COMPARISONS, int(__import__("os").environ.get("ZFL_MAX_COMPARISONS", "")))
+except ValueError:
+    pass
 # THE LENGTH OF A FORMULA IS CAPPED TOO — the atom cap bounds the reading, not
 # the READERS, which are quadratic in the length of the text. MEASURED
 # 2026-09-24: a product chain of one name, 39 KB, took 4.6 s; at 4 KB the
@@ -1162,6 +1218,12 @@ def validate(doc):
                                  "'chosen, not checked' is said of a DIRTY statement still to be chosen, and not "
                                  "together with 'no check possible any more': once the choice is made, mark the row "
                                  "verified or refuted and name the choice as its ground"))
+        if (r.get("whose") or "").strip() and ((r.get("status") or "").strip() != "unverified" or r.get("uncheckable") or r.get("choice")
+                                               or (r.get("value") or "").strip()):
+            issues.append(_issue("error", "E_WHOSE", f"{at} / whose",
+                                 "'whose decision' is said of a DIRTY statement somebody has still to decide, not of a quantity, and not together "
+                                 "with 'chosen, not checked' or 'no check possible any more': once the deed is done, clear this cell, mark the "
+                                 "row verified or refuted and name the deed as its ground"))
         status = (r.get("status") or "").strip()
         if status not in STATUSES:
             issues.append(_issue("error", "E_STATUS", f"{at} / status",
@@ -1368,6 +1430,13 @@ def validate(doc):
             parse_degree(doc["need"])
         except ValueError as exc:
             issues.append(_issue("error", "E_NEED", "need", str(exc)))
+    if doc.get("observed"):
+        try:
+            parse_observed(doc["observed"])
+            if not (doc.get("claim") or "").strip():
+                raise ValueError("a known result needs the claim it is the result of")
+        except ValueError as exc:
+            issues.append(_issue("error", "E_OBSERVED", "observed", str(exc)))
     _ig = doc.get("independent")
     if isinstance(_ig, list):
         _names = {r.get("name") for r in rows}
@@ -2357,6 +2426,53 @@ def what_to_check(claim, marking, unverified, hold=()):
     return out
 
 
+# MEASURED 2027-01-01, one core, 325 random statements of 4-20 dirty inputs up to 2000 characters, the section alone: worst
+# 0.85 s at 4000 node evaluations a pass, 0.66 s at 1500; 64 inputs used once 0.22 s. Past it the section is refused, said.
+STILL_TO_CHECK_CAP = 8      # MEASURED 2027-01-01: 8 dirty inputs 0.09 s, 9 0.32 s (3^n states)
+DETECTIVE_CAP, DETECTIVE_WORK = 6, 1500    # the public door's share of zreach's caps
+
+
+def parse_observed(text):
+    """'world:T' | 'judge:F' … -> (source, result), or raise ValueError with the reason"""
+    source, _, result = (x.strip() for x in str(text or "").partition(":"))
+    source, result = source.lower(), result.upper()
+    if source not in zdetective.SOURCES or result not in ("T", "F"):
+        raise ValueError(f"'{text}' does not say where the result comes from and what it was: write world:T or world:F "
+                         "for a fact seen in the world, judge:T or judge:F for a verdict of ZTL")
+    return source, result
+
+
+def inputs_from_result(claim, rows, observed, numeric):
+    """LOOKING BACK (zdetective.py): the claim's result is known from outside, so what were its dirty inputs? The other
+    direction of time from `what_to_check`, which orders checks not yet made. No status moves."""
+    source, result = parse_observed(observed)
+    if numeric:
+        return {"refused": "the claim compares numbers; the pass back reads statements only"}
+    f = inline_definitions(claim, rows) or claim
+    left = sorted(names_in(f) & {r.get("name") for r in rows if r.get("status") == "defined"})
+    if left:
+        return {"refused": f"{left} are defined rows that cannot be written out in place, so they are no inputs; write "
+                           "the claim over the inputs themselves"}
+    r = zdetective.detective(f, resolved_marking(rows), result, source, cap=DETECTIVE_CAP, max_work=DETECTIVE_WORK)
+    r["read_as"] = zdetective.read_as(r)
+    # WHAT IS STILL TO BE CHECKED, AND WHAT CAN BE COMPUTED (2027-01-01, the curator; zdetective_plan.py, lean/ZPlanKnown.lean): the
+    # order of checks with the least worst case after which every dirty input is known, given the result
+    if source == "world" and r.get("outcome") != "CHANGED BETWEEN READS" and any(
+            x["state"] != "pinned" for x in (r.get("inputs") or {}).values()):
+        by = {x.get("name"): x for x in rows}
+        marks = resolved_marking(rows)
+        mine = _formula_atoms(formalize(f))
+        hold = [a for a in mine if marks.get(a, "Z") == "Z" and (by.get(a, {}).get("uncheckable") or by.get(a, {}).get("choice") or by.get(a, {}).get("whose")
+                                                                or by.get(a, {}).get("status") == "verified")]
+        p = zdetective_plan.plan([(f, result)], marks, {a: by.get(a, {}).get("check_cost") for a in mine}, hold=hold, cap=STILL_TO_CHECK_CAP)
+        if (p.get("worst_case") or {}).get("plan"):
+            p["worst_case"]["read_as"] = zdetective_plan.show(p["worst_case"]["plan"]) + f"\n({p['rests_on']})"
+        r["still_to_check"] = p
+    if r.get("inputs"):
+        r["not_a_check"] = "what the inputs were, given this result; no status moves, do not mark them verified"
+    return r
+
+
 # MEASURED 2026-11-27 (zplan.plan, every ground dirty; a 60-100 character claim / a 1900-character one):
 # 4 grounds 0.01 / 0.36 s; 5: 0.04 / 1.05 s; 6: 0.12 / 2.83 s; 7: 0.40 / 7.85 s; 8: 1.39 / 22.19 s (3^n whole judges).
 # The plan is asked for only by a document that states costs, so 6 is paid by those who want it; beyond 6 it refuses.
@@ -2376,10 +2492,18 @@ def _occurrences(phi, acc):
     return acc
 
 
+COST_CHARS, COST_POWER = 40, 30
+
+
 def parse_cost(text):
     """'3' | '0.5' | '1/2' -> a non-negative Fraction, or raise ValueError with the reason"""
     from fractions import Fraction as _Fr
     t = re.sub(r"\s+", "", str(text or ""))
+    power = re.search(r"[eE][+-]?(\d+)$", t)
+    if len(t) > COST_CHARS or (power and int(power.group(1)) > COST_POWER):
+        # MEASURED 2027-01-01 (adversarial review): "1e30000000" held the judge for 36 s, "1e4300" cost it the whole answer
+        raise ValueError(f"'{t[:20]}…' is too long for a cost: at most {COST_CHARS} characters and a power of ten up to {COST_POWER}"
+                         if len(t) > 20 else f"'{t}' is too large for a cost: a power of ten up to {COST_POWER}")
     try:
         c = _Fr(t)
     except (ValueError, ZeroDivisionError):
@@ -2646,6 +2770,69 @@ def inline_definitions(claim, rows, max_len=20000):
 _CYCLE_STABLE_CAP = 10   # repeated dirty inputs enumerated in a self-referential system: 2^10 passport passes at most
 
 
+STIPULATION_CAP = 8     # 2026-12-24: stipulations listed for one claim; past it the section says how many there are
+
+
+def claim_fate(claim, system):
+    """Can any act settle the CLAIM? The passport office answers for a sentence, so the claim is given to it as one more sentence that
+    nobody reads. -> True: none can; False: some can, or it was not examined, or the claim is not a plain formula. (Until 2027-01-01 a claim
+    was called UNREDEEMABLE as soon as it named a sentence that is: false of `L | u` under the liar L, which u settles.)"""
+    try:
+        phi = formalize(claim)
+        atoms_ = zpassport.deps(phi)
+    except Exception:
+        return None
+    name = "the claim itself"
+    asked = {**{a: "Z" for a in atoms_ if a not in system}, **system, name: phi}
+    return zpassport.passports(asked)[2][name] == ("DOWNSTREAM", "permanent")
+
+
+def stipulation_answers(claim, rows, system, lfp, reports, names):
+    """THE ANSWER UNDER EACH STIPULATION (2026-12-24; the curator: "если шероховатость, то подправь судью").
+
+    MEASURED on dilemmas/toxin.py, reading R2 (D := I, I := D, M := I): the claim `M <-> D` came back OPEN, "only a
+    stipulation settles it" - correct, and silent about what a reader needs next: under EITHER stipulation the claim
+    is EARNED. A row marked `choice` already gets the answer under each choice; an UNDERDETERMINED component did not.
+
+    The disposition does not move. For every classical model of every underdetermined component the claim rests on
+    (zpassport.component_models - the stipulations the stipulation theorem covers, lean/ZStipulate.lean), the
+    component's rows are laid as stipulated facts and the SAME judge reads the claim. Past STIPULATION_CAP models
+    nothing is listed, and the section says so. None when the claim rests on no underdetermined name.
+
+    WHAT A STIPULATION BREAKS ELSEWHERE (2027-01-01): g := (g -> s), s := s. Nothing above s objects to s = F, but under
+    it g is the liar. Each answer names the rows that become a paradox by it (`breaks`)."""
+    comps = [list(c) for c, kind, _ in reports if kind == "UNDERDETERMINED" and set(c) & set(names)]
+    if not comps:
+        return None
+    families, total = [], 1
+    for comp in comps:
+        env_names = set()
+        for s in comp:
+            env_names |= zpassport.deps(system[s]) - set(comp)
+        families.append(zpassport.component_models(comp, system, {n: lfp[n] for n in env_names}))
+        total *= len(families[-1])
+    out = {"components": comps}
+    if not 0 < total <= STIPULATION_CAP:
+        out["not_listed"] = f"{total} stipulations; at most {STIPULATION_CAP} are listed"
+        return out
+    out["answers"] = []
+    for combo in itertools.product(*families):
+        m = {k: v for part in combo for k, v in part.items()}
+        rows2 = [dict(x, status="verified" if m[x["name"]] == zpassport.T else "refuted", ground="stipulated")
+                 if x.get("name") in m else x for x in rows]
+        inl = inline_definitions(claim, rows2)
+        r2 = judge(inl, resolved_marking(rows2), search=ZFL_SEARCH_CONFLICTS) if inl else (
+            cyclic_stable(claim, rows2) or judge(claim, resolved_marking(rows2), search=ZFL_SEARCH_CONFLICTS))
+        answer = {"stipulation": {k: ("T" if m[k] == zpassport.T else "F") for k in sorted(m)},
+                  "disposition": r2["disposition"]}
+        lost = lambda sys_: {n for n, (kind, _) in zpassport.passports(sys_)[2].items() if kind == "PARADOX"}      # sentence by sentence
+        breaks = sorted(lost(zpassport.stipulate(system, m)) - lost(system))
+        if breaks:
+            answer["breaks"] = breaks
+        out["answers"].append(answer)
+    return out
+
+
 def cyclic_stable(claim, rows):
     """The judge's reading of a claim that reaches a SELF-REFERENTIAL system in which a dirty input occurs more than
     once — or None when there is no such input (then nothing was identified and the passport's values stand).
@@ -2698,7 +2885,11 @@ def cyclic_stable(claim, rows):
         for m in re.findall(r"[A-Za-zА-Яа-яЁё_][\wА-Яа-яЁё]*", re.sub(r"\bTr\s*\(\s*([^)]+?)\s*\)", r"\1", defs[n])):
             if m in dirty:
                 occ[m] = occ.get(m, 0) + 1
-    repeated = sorted(m for m, k in occ.items() if k > 1)
+    # a read in the claim counts too, beside one in a definition (2027-01-01: `a | ~b` with b := a & b is true for either a)
+    said = {}
+    for m in re.findall(r"[A-Za-zА-Яа-яЁё_][\wА-Яа-яЁё]*", claim):
+        said[m] = said.get(m, 0) + 1
+    repeated = sorted(m for m, k in occ.items() if k + said.get(m, 0) > 1)
     if not repeated or len(repeated) > _CYCLE_STABLE_CAP:
         return None
     # each occurrence of a repeated dirty input inside the reached definitions becomes its own dirty input
@@ -2925,6 +3116,8 @@ def run(doc, ground_registry=None):
                 report["numeric"]["joint"] = r["joint"]
             if r.get("joint_note"):
                 report["numeric"]["joint_note"] = r["joint_note"]
+            if r.get("joint_witnesses"):
+                report["numeric"]["joint_witnesses"] = r["joint_witnesses"]
             # THE ANSWER TRAVELS WITH ITS DISPOSITION. The numeric floor has
             # always known the two-valued answer (the core's verdict under
             # it) and, on credit, the side it leans to; this report kept
@@ -3071,12 +3264,17 @@ def run(doc, ground_registry=None):
         if r["disposition"] == "OPEN" and _defs & set(r["unverified"]):
             _by = {x["name"]: x for x in rows}
             _inputs, _seen, _todo = [], set(), sorted(r["unverified"])
+            # what stands above a paradox is not sent to be checked FOR IT: no answer there helps (2027-01-01, found by reading
+            # the docket backwards: "check ['u']" for L := ~(L & (u | ~u)), a liar whatever u is)
+            _dead = {n for n, x in (report.get("passport_rows") or {}).items() if x.get("kind") == "PARADOX"} | dead
             while _todo:
                 _n = _todo.pop(0)
                 if _n in _seen:
                     continue
                 _seen.add(_n)
                 _row = _by.get(_n) or {}
+                if _n in _dead:
+                    continue
                 if _row.get("status") == "defined":
                     _todo += sorted(names_in(_row.get("ground")) & set(_by))
                 elif _row.get("status") == "unverified":
@@ -3088,13 +3286,30 @@ def run(doc, ground_registry=None):
             _why = "not established"
             if _inputs:
                 _why += f" — check {sorted(set(_inputs))} (it could still turn either way)"
-            _dd = [n for n in sorted(r["unverified"]) if n in _defs and n not in _px + _ud]
+            _one = [n for n in sorted(r["unverified"]) if _kinds.get(n) == "INTRINSIC"]
+            _pm = [n for n in sorted(r["unverified"]) if n in dead and n not in _px]
+            _dd = [n for n in sorted(r["unverified"]) if n in _defs and n not in _px + _ud + _one + _pm]
             if _dd:
-                _why += f"; {_dd} are defined rows: they settle when their inputs do"
+                _why += f"; {_dd} are defined rows: they can settle only through what they read"
+            if _one:
+                _why += f"; {_one} is a loop with one way to agree with itself: no check settles it, only that stipulation"
+            if _pm:
+                _why += f"; {_pm} rests on what no act can settle: its refusal is permanent too"
             if _px:
                 _why += f"; {_px} is a paradox: no check can settle it, the refusal is permanent"
             if _ud:
                 _why += f"; {_ud} is underdetermined: no check settles it, only a stipulation"
+            # every underdetermined name the claim RESTS ON, also through a defined row downstream of it (`m := i`)
+            _ur = [n for n in sorted(_seen) if (report.get("passport_rows") or {}).get(n, {}).get("kind") == "UNDERDETERMINED"]
+            if _ur:
+                _st = stipulation_answers(claim, rows, system, lfp, reports, _ur) if what["passport"] else None
+                if _st:
+                    report["judge"]["stipulation"] = _st
+                    if "answers" in _st:
+                        _why += "; under each stipulation: " + ", ".join(
+                            " & ".join(k if x == "T" else f"~{k}" for k, x in a["stipulation"].items())
+                            + f" gives {a['disposition']}"
+                            + (f" (and makes {a['breaks']} a paradox)" if a.get("breaks") else "") for a in _st["answers"])
             report["judge"]["why"] = _why
         # CHANCE IS NOT A WEAK LINK TO CHECK (2026-11-05, the curator: "да, делай оба"): a verified row whose degree
         # lies strictly inside (0, 1) enters the judge as Z (_row_mark), but no document settles it — only its
@@ -3127,7 +3342,10 @@ def run(doc, ground_registry=None):
                                       "outcome (the row then verified or refuted, without a degree) makes it T or F")
         _closed = sorted(n for n in r["unverified"] if n in _byn and _byn[n].get("uncheckable"))
         _choice = sorted(n for n in r["unverified"] if n in _byn and _byn[n].get("choice"))
-        _checkable = sorted(set(r["unverified"]) - set(_chance) - set(_closed) - set(_choice))
+        _whose = {n: _byn[n]["whose"].strip() for n in sorted(r["unverified"]) if n in _byn and (_byn[n].get("whose") or "").strip()}
+        # a sentence of a loop, or one no act settles, is nothing a person can check (2027-01-01: for the liar L the sets to check said [["L"]])
+        _no_check = {n for n, x in (report.get("passport_rows") or {}).items() if x["kind"] in ("PARADOX", "INTRINSIC", "UNDERDETERMINED")} | dead
+        _checkable = sorted(set(r["unverified"]) - set(_chance) - set(_closed) - set(_choice) - set(_whose) - _no_check)
         if _choice:
             # A CHOICE IS NOT A CHECK (2026-12-22): the disposition stays as the core computed it; the answer under each
             # choice is the judge's own, the other rows as they are marked. Above the cap nothing is claimed.
@@ -3145,11 +3363,29 @@ def run(doc, ground_registry=None):
                                       ": " + ", ".join(" & ".join(k if x == "T" else f"~{k}" for k, x in a["choice"].items())
                                                        + f" gives {a['disposition']}" for a in _ch["answers"])
                                       if "answers" in _ch else ""))
+        if _whose:
+            # SOMEBODY'S WILL (2027-01-01): every sentence here is ztljudge._with_will's, asked about the claim the judge read
+            _wf = inline_definitions(claim, rows) or claim
+            _wm = resolved_marking(rows)
+            _in = {n: w for n, w in _whose.items() if n in names_in(_wf) and _wm.get(n, "Z") == "Z"}
+            _out = {n: w for n, w in _whose.items() if n not in _in}
+            _wr = {"owners": dict(_whose)}
+            _say = []
+            if _in:
+                _w = judge(_wf, _wm, search=ZFL_SEARCH_CONFLICTS, will=_in)["will"]
+                _wr.update({k: _w[k] for k in ("powerless", "promise", "deeds")})
+                _say.append(_w["says"])
+            if _out:
+                _wr["not_examined"] = sorted(_out)
+                _say.append(", ".join(f"{n} ({w})" for n, w in _out.items()) + ": a decision still to be made, reached only through rows that "
+                            "could not be written out in place, so what the deeds would settle was not examined")
+            report["judge"]["will"] = _wr
+            report["judge"]["why"] = "; ".join(x for x in [report["judge"].get("why") or ""] + _say if x)
         if _closed:
             report["judge"]["why"] = ((report["judge"].get("why") or "") + ("; " if report["judge"].get("why")
                                       else "") + f"{_closed} can no longer be checked: what rests on them stays on "
                                       "credit for good")
-        if _chance or _closed or _choice:
+        if _chance or _closed or _choice or _whose:
             # the core's reason names every Z input to verify; a chance row is not one to verify, nor a closed one
             _w = report["judge"].get("why") or ""
             _w = _w.replace(f"verify {sorted(r['unverified'])} (it could still turn either way)",
@@ -3157,17 +3393,24 @@ def run(doc, ground_registry=None):
                             else "no check settles it")
             report["judge"]["why"] = _w.replace(f"check {sorted(r['unverified'])} (", f"check {_checkable} (")
         if _checkable:
-            report["what_to_check"] = what_to_check(claim, resolved_marking(rows), _checkable, hold=sorted(_chance + _choice))
-            _cp = check_plan(claim, resolved_marking(rows), _checkable, rows, hold=sorted(_chance + _choice))
+            # THE CLAIM THE JUDGE READ (2026-12-24, dilemmas/induction.py, document C): asked through defined rows, the
+            # reverse pass named the defined row itself ("check t2") - a formula nobody can check - while the same
+            # claim with its definitions written out names the one input that decides it ([w3]). The judge above
+            # already reads the written-out claim where that is faithful (inline_definitions); so does this section.
+            _wc = inlined or claim
+            _held = sorted(set(_chance + _choice) | set(_whose) | (_no_check & names_in(_wc) & set(r["unverified"])))
+            report["what_to_check"] = what_to_check(_wc, resolved_marking(rows), _checkable, hold=_held)
+            _cp = check_plan(_wc, resolved_marking(rows), _checkable, rows, hold=_held)
             if _cp is not None:
                 report["check_plan"] = _cp
         # The grade stands as the core computed it; what the marking could
         # not say is added beside it rather than folded into it.
-        touched = sorted(dead & names_in(claim))
+        _fate = claim_fate(inline_definitions(claim, rows) or claim, system) if dead & names_in(claim) else None
+        touched = sorted(dead & names_in(claim)) if _fate is None or _fate else []
         # A CLOSED INPUT makes the claim unredeemable only if no check still possible can settle it: `g | h` with g
         # closed is still earned by checking h true, `g & h` still refuted by h false. Every outcome of the checkable
         # inputs is tried (at most CLOSED_CAP of them, 2^k judges); above the cap nothing is claimed.
-        _movable = sorted(_checkable + _choice)                 # a choice still to be made can settle the claim too
+        _movable = sorted(set(_checkable + _choice) | set(_whose))   # a choice, or somebody's deed, can settle the claim too
         if _closed and len(_movable) <= CLOSED_CAP:
             _base = resolved_marking(rows)
             _f = inline_definitions(claim, rows) or claim
@@ -3351,6 +3594,11 @@ def run(doc, ground_registry=None):
         # на непредъявленных основаниях, — иначе понижение неотличимо от
         # честного «не проверено», и ворота работают молча.
         report["demoted_grounds"] = sorted(demoted)
+    if doc.get("observed"):
+        try:
+            report["inputs_from_result"] = inputs_from_result(claim, rows, doc["observed"], bool(what["numeric"]))
+        except Exception as exc:                          # the invariant: a validated document never raises
+            report["inputs_from_result"] = {"refused": f"the pass back could not read this claim ({type(exc).__name__})"}
     if doc.get("sets") and not doc.get("sets_refused"):
         # THE NAIVE VIEW of the same universe (znaive.check): each set's earned members and non-members, a passport
         # for every cell left undecided, and the quantified claims the table's claim cannot state.

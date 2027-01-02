@@ -28,21 +28,37 @@ check("zfl comes from this folder", Path(zfl.__file__).resolve().parent, HERE)
 
 print("\nlanguage")
 lang = tools.language()
-check("16 row columns (uncheckable since 2026-12-09, choice since 2026-12-22)", len(lang["row_columns"]), 16)
-check("8 document fields (laws since 2026-12-09)", [f["key"] for f in lang["document_fields"]], ["grounds", "claim", "bounds", "sets", "need", "independent", "laws", "ask"])
+check("17 row columns (uncheckable since 2026-12-09, choice since 2026-12-22, whose since 2027-01-01)", len(lang["row_columns"]), 17)
+check("9 document fields (observed since 2027-01-01)", [f["key"] for f in lang["document_fields"]], ["grounds", "claim", "bounds", "sets", "observed", "need", "independent", "laws", "ask"])
 check("the status options", next(c for c in lang["row_columns"] if c["key"] == "status")["options"],
       ["verified", "refuted", "unverified", "defined"])
 check("the limit on names", (lang["max_names"], lang["max_repeated_names"], lang["exact_up_to_repeated_names_meeting_at_one_place"]), (64, None, 10))
 check("all of it in English", bool(CYR.search(json.dumps(lang, ensure_ascii=False))), False)
 
+print("\nlooking back from a known result")
+_al = tools.judge(by_title_alarm := [e["doc"] for e in __import__("zflexamples").EXAMPLES if e["en"].startswith("the alarm")][0])
+check("the alarm: the window, in the report", _al["report"]["inputs_from_result"]["inputs"]["window"]["could_be"], ["T"])
+check("and in the answer, in words", "window was T" in _al["answer"]["inputs_from_known_result"], True)
+_ky = tools.judge({"rows": [{"name": n, "means": n + " took the key", "status": "unverified"} for n in "abc"],
+                   "claim": "(a & ~b & ~c) | (~a & b & ~c) | (~a & ~b & c)", "observed": "world:T"})
+check("one of three took the key: two checks, the third computed", [_ky["report"]["inputs_from_result"]["still_to_check"][k] for k in ("never_asked",)]
+      + [_ky["report"]["inputs_from_result"]["still_to_check"]["worst_case"]["checks_at_most"], _ky["answer"]["check_first"]], [["c"], 2, "a"])
+_lx = [{"name": "L", "means": "this sentence is false", "status": "defined", "ground": "~L"}, {"name": "u", "means": "u", "status": "unverified"}]
+_a = lambda claim, rows=_lx: tools.judge({"rows": rows, "claim": claim})["answer"]
+check("the liar itself: no truth value, nothing to check", ["no truth value" in _a("L")["meaning"], "paradox" in _a("L")["meaning"]], [True, True])
+check("a claim beside the liar that one check settles", ["no truth value" in _a("L | u")["meaning"], "u" in str(_a("L | u"))], [False, True])
+check("a claim that does not touch the liar", "no truth value" in _a("u")["meaning"], False)
+check("a truth-teller alone: only a stipulation", "underdetermined" in _a("t", [{"name": "t", "means": "t", "status": "defined", "ground": "t"}])["meaning"], True)
+check("without the field nothing is said", "inputs_from_known_result" in tools.judge(dict(by_title_alarm, observed=""))["answer"], False)
+
 print("\nexamples")
 ex = tools.examples()
-check("all 56 of the studio's examples, in English", len(ex), 56)
+check("all 59 of the studio's examples, in English", len(ex), 59)
 by_title = {e["en"]: e["doc"] for e in __import__("zflexamples").EXAMPLES}
 same_verdict = sum(json.dumps(zfl.run(e["document"]).get("report"), sort_keys=True, default=str)
                    == json.dumps(zfl.run(by_title[e["title"]]).get("report"), sort_keys=True, default=str)
                    for e in ex)
-check("the English descriptions change no report: 56 of 56 byte-identical to the studio's own", same_verdict, 56)
+check("the English descriptions change no report: 59 of 59 byte-identical to the studio's own", same_verdict, 59)
 check("all of them in English", bool(CYR.search(json.dumps(ex, ensure_ascii=False))), False)
 same = sum(json.dumps(tools.judge(json.dumps(e["document"])).get("report"), sort_keys=True, default=str)
            == json.dumps(zfl.run(e["document"]).get("report"), sort_keys=True, default=str) for e in ex)
@@ -63,7 +79,7 @@ bad = tools.judge("{not json")
 check("broken JSON is refused as an issue, not raised", (bad["ok"], bad["issues"][0]["code"]), (False, "E_JSON"))
 check("the back-reading facts carry English keys only",
       [k for k in r["back_reading_facts"] if CYR.search(k)], [])
-check("the report names the studio commit it ran", r["studio_commit"], "030ff09")
+check("the report names the studio commit it ran", r["studio_commit"], "ba13c54")
 # degrees (2026-11-05) reach the service: both sides — no degree, no section; degrees -> the Fréchet interval + threshold
 _A = {"name": "a", "status": "verified", "ground": "m", "degree": "0.3", "means": "a"}
 _B = {"name": "b", "status": "verified", "ground": "m", "degree": "0.7", "means": "b"}
@@ -82,6 +98,17 @@ cho = tools.judge({"claim": "(L -> A) & L", "rows": [{"name": "A", "means": "a f
 check("a choice is named, with the answer under each choice, and is not sent to be checked (22.12)",
       (cho["disposition"], cho["to_check"], cho["to_choose"], cho["settle_by_checking"], [a["disposition"] for a in cho["under_each_choice"]]),
       ("OPEN", [], ["L"], False, ["EARNED", "REFUTED"]))
+_W = {"name": "d", "means": "the supplier delivers on Friday", "status": "dirty", "whose": "the supplier"}
+_P = {"name": "p", "means": "it is paid", "status": "verified", "ground": "inv-17"}
+wil = tools.judge({"claim": "p & d", "rows": [_W, _P]})["answer"]
+check("somebody's decision: who decides and what each deed settles; nobody is sent to check it (2027-01-01)",
+      (wil["disposition"], wil["to_check"], wil["decided_by"], wil["settle_by_checking"], [x["then"] for x in wil["if_decided"]]),
+      ("OPEN", [], {"d": "the supplier"}, False, ["EARNED", "REFUTED"]))
+wil = tools.judge({"claim": "p | d", "rows": [_W, _P]})["answer"]
+check("whatever is decided, an earned claim stands", (wil["disposition"], wil.get("whatever_is_decided"), "if_decided" in wil), ("EARNED", "the verdict stands", False))
+wil = tools.judge({"claim": "d -> d", "rows": [_W]})["answer"]
+check("a promise is enough, and the meaning says so", (wil["disposition"], wil.get("a_promise_is_enough"), "`a_promise_is_enough`" in wil["meaning"]),
+      ("UNEARNED, CLASSICALLY TRUE", ["d"], True))
 tri = tools.judge({"claim": "(a < b) & (b < c) & (c < a)", "rows": [{"name": n, "means": "a distance", "status": "dirty", "value": "[0,10]"} for n in "abc"]})["answer"]
 check("comparisons that cannot all hold are read together (Penrose's triangle, 22.12)", tri["disposition"], "REFUTED")
 
