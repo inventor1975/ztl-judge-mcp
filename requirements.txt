@@ -1,5 +1,7 @@
 mcp==2.2.0
 starlette==1.6.0
 uvicorn==0.53.0
-anyio==4.12.0
-cryptography==49.0.0
+anyio==4.17.0
+cryptography==51.0.1
+# comes with mcp; named here because 1.44 and older can be slowed down by a crafted header
+opentelemetry-api==1.46.2
